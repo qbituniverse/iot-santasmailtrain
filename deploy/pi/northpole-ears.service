@@ -1,0 +1,21 @@
+[Unit]
+Description=North Pole ears (Ask Santa: "Hello Santa" and speech to text, on the Pi)
+After=northpole-hq.service sound.target
+Wants=northpole-hq.service
+
+[Service]
+User=__USER__
+SupplementaryGroups=audio
+WorkingDirectory=/opt/northpole/ears
+# HQ hosts the MQTT broker the ears talk to; until it's up, they keep trying.
+ExecStart=/opt/northpole/ears/venv/bin/python /opt/northpole/ears/ears.py
+Environment=PYTHONUNBUFFERED=1
+# The username and password for HQ's broker in LAN mode, when it has one (setup.sh hq makes it; root only).
+EnvironmentFile=-/etc/northpole/ears.env
+# The wake word runs all day: a little below HQ and the signal box, so they never wait for it.
+Nice=5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

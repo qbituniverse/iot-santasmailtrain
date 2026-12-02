@@ -1,0 +1,621 @@
+:root {
+  --pine: #0e3b2c;
+  --pine-2: #15513d;
+  --snow: #fffaf1;
+  --paper: #fffdf8;
+  --ink: #2a2522;
+  --muted: #6f655d;
+  --berry: #c62a3a;
+  --berry-dark: #9e1f2c;
+  --gold: #f1b437;
+  --line: #eadfce;
+  --ok: #2f7d4f;
+  --warn: #b5651d;
+  --radius: 18px;
+  --font-kid: "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: var(--font-ui); color: var(--ink); background: var(--snow); }
+[hidden] { display: none !important; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- Kid page ---------- */
+
+body.kid {
+  font-family: var(--font-kid);
+  background: var(--pine);
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+.wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; position: relative; z-index: 1; }
+
+.hello { color: var(--snow); text-align: center; padding: 12px 0 20px; }
+.hello .day {
+  display: inline-block; margin: 0 0 8px; padding: 4px 14px; border-radius: 999px;
+  background: var(--gold); color: #4a3200; font-weight: 600; font-size: 15px;
+}
+.hello h1 { margin: 0; font-size: clamp(30px, 8vw, 42px); font-weight: 600; letter-spacing: 0.3px; }
+.hello .sleeps { margin: 6px 0 0; opacity: 0.85; font-size: 17px; }
+
+.card {
+  background: var(--paper); border-radius: var(--radius); padding: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); margin-bottom: 18px;
+}
+
+.letter-label { display: block; font-size: 20px; font-weight: 500; margin-bottom: 10px; }
+textarea {
+  width: 100%; min-height: 140px; resize: vertical; padding: 14px; border-radius: 14px;
+  border: 2px solid var(--line); background: #fff; font: 400 19px/1.45 var(--font-kid); color: var(--ink);
+  background-image: repeating-linear-gradient(transparent, transparent 27px, #f2e8d8 28px);
+  background-attachment: local;
+}
+textarea:focus { border-color: var(--gold); outline: none; }
+
+.row { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; flex-wrap: wrap; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0; border-radius: 14px; padding: 12px 18px; font-weight: 500; font-size: 17px;
+  background: var(--berry); color: #fff; text-decoration: none;
+}
+.btn:hover { background: var(--berry-dark); }
+.btn:disabled { opacity: 0.6; cursor: wait; }
+.btn.big { width: 100%; padding: 16px; font-size: 21px; margin-top: 8px; }
+.btn.ghost { background: transparent; color: var(--pine); border: 2px dashed #b9cbbf; }
+.btn.ghost:hover { background: #eef5f0; }
+.btn svg { width: 22px; height: 22px; }
+#preview { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2); }
+.error { color: var(--berry); min-height: 1.2em; margin: 6px 0 0; font-size: 16px; }
+
+/* A switch: the wish page's "Santa reads my answer out loud", and the workshop's and driver's on/off settings (.toggle).
+   A real checkbox underneath, so it works with the keyboard and a screen reader as a switch. */
+.announce, .toggle { display: flex; align-items: center; gap: 12px; margin: 10px 0 4px; cursor: pointer; }
+.announce input, .toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.announce .track, .toggle .track { flex: none; width: 52px; height: 30px; border-radius: 15px; background: var(--switch-off); position: relative; transition: background .2s; }
+.announce .knob, .toggle .knob { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.announce input:checked + .track, .toggle input:checked + .track { background: var(--accent); }
+.announce input:checked + .track .knob, .toggle input:checked + .track .knob { transform: translateX(22px); }
+.announce input:focus-visible + .track, .toggle input:focus-visible + .track { outline: 3px solid var(--gold); outline-offset: 2px; }
+.announce .words, .toggle .words { display: grid; gap: 1px; }
+.announce .title { font-size: 17px; font-weight: 500; }
+.announce .hint, .toggle .hint { font-size: 14px; color: var(--ink-2); }
+.toggle .title { font-size: 16px; font-weight: 500; }
+.toggle:has(input:disabled) { cursor: default; opacity: .55; }
+
+/* The little railway: mailbox → North Pole */
+.railway { width: 100%; height: auto; display: block; margin: 0 0 8px; }
+.railway .label { font: 500 12px var(--font-kid); fill: var(--muted); }
+#train { transition: transform 7s cubic-bezier(.45, .05, .35, 1); }
+#train.at-start { transform: translateX(0); }
+#train.on-way { transform: translateX(150px); }
+#train.arrived { transform: translateX(200px); transition-duration: 1.2s; }
+#train.reindeer { opacity: 0.25; }
+@media (prefers-reduced-motion: no-preference) {
+  #train.on-way .wheels { animation: chug 0.5s linear infinite; }
+  @keyframes chug { 50% { transform: translateY(-1px); } }
+}
+
+.timeline { list-style: none; margin: 8px 0 0; padding: 0; }
+.timeline li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 17px; line-height: 1.35; }
+.timeline li::before {
+  content: ""; flex: 0 0 22px; height: 22px; border-radius: 50%; margin-top: 1px;
+  background: var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/16px no-repeat;
+}
+.timeline li.current::before { background: var(--gold); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(0.8); opacity: .6; } }
+
+.santa-letter {
+  margin-top: 16px; padding: 20px 20px 18px; border-radius: 16px; background: #fff4f2;
+  border: 2px solid #f3c7c2; position: relative;
+}
+.santa-letter .from { margin: 0 0 6px; color: var(--berry); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+.santa-letter p.text { margin: 0 0 14px; font-size: 20px; line-height: 1.5; }
+.tomorrow { text-align: center; color: var(--muted); font-size: 17px; margin: 16px 0 0; }
+
+#earlier { color: var(--snow); }
+#earlier h2 { font-size: 20px; font-weight: 500; margin: 26px 0 10px; }
+#earlier ul { list-style: none; padding: 0; margin: 0; }
+#earlier li { background: rgba(255,255,255,0.08); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+#earlier .when { font-size: 13px; opacity: .75; }
+/* Plain words on the night sky, not the workshop's white .wish card further down. */
+#earlier .wish { margin: 2px 0 6px; font-size: 17px; background: none; border: 0; border-radius: 0; padding: 0; display: block; }
+#earlier .reply { margin: 0; font-size: 15px; opacity: .85; }
+
+.snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.flake { position: absolute; top: -10px; border-radius: 50%; background: #fff; opacity: .8; }
+@media (prefers-reduced-motion: no-preference) {
+  .flake { animation: fall linear infinite; }
+  @keyframes fall { to { transform: translate3d(var(--drift), 105vh, 0); } }
+}
+
+/* The Elf Cipher on the wish page: the password's letters as tiles, the morning train, and the day's card. */
+.cipher-kicker { margin: 0 0 10px; color: var(--berry); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; text-align: center; }
+.password { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.password span { width: 26px; height: 32px; display: grid; place-items: center; border-radius: 6px; border: 2px dashed #d9cbb5;
+  font-weight: 600; font-size: 18px; color: var(--pine); background: #fff; }
+.password span.got { border: 2px solid var(--gold); background: #fff6dd; }
+.cipher-count { text-align: center; color: var(--muted); font-size: 16px; margin: 10px 0 4px; }
+.cipher-waiting { text-align: center; margin-top: 12px; }
+.cipher-waiting p { margin: 0; font-size: 19px; font-weight: 500; }
+.btn.go { background: var(--pine-2); }
+.btn.go:hover { background: var(--pine); }
+.closed-note { margin: 0; font-size: 19px; line-height: 1.45; text-align: center; }
+.cc { margin-top: 16px; padding: 16px; border-radius: 16px; background: #fff; border: 2px solid var(--line); }
+.cc.solving { border-color: var(--gold); }
+.cc-day { margin: 0; font-size: 14px; color: var(--muted); }
+.cc-title { margin: 2px 0 6px; font-size: 22px; font-weight: 600; color: var(--pine); }
+.cc-story { margin: 0 0 8px; font-size: 17px; color: #4f4741; font-style: italic; }
+.cc-puzzle { margin: 0 0 10px; font-size: 19px; line-height: 1.45; white-space: pre-line; }
+.cc-how { margin: 0 0 8px; font-size: 16px; color: #4f4741; }
+.cc-code { margin: 0 0 10px; padding: 12px; border-radius: 12px; background: var(--pine); color: var(--snow);
+  font: 600 22px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 2px; overflow-wrap: anywhere; }
+.cc-code .w { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; margin-right: 6px; }
+.cc-code .sep { margin: 0 10px 0 4px; color: var(--gold); }
+.cc-code.morse { font-size: 24px; letter-spacing: 1px; }
+.cc-code.pigpen { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.cc-code.pigpen .w { gap: 4px; margin: 0; }
+.cc-code .pp { width: 34px; height: 34px; }
+.cc-code.tiles { display: flex; flex-wrap: wrap; gap: 6px; background: none; padding: 0; }
+.cc-code.tiles span { width: 38px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--pine); }
+.cc-abc { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; font: 600 15px ui-monospace, Consolas, monospace; color: var(--pine); }
+.cc-abc span { width: 21px; text-align: center; background: #f4efe6; border-radius: 4px; }
+.cc-keybox { margin: 0 0 10px; }
+.cc-keybox summary, .cc-bonus summary { cursor: pointer; font-weight: 500; color: var(--pine); font-size: 16px; }
+.cc-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px 8px; margin-top: 8px;
+  font: 500 15px ui-monospace, Consolas, monospace; }
+.cc-key .kk { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 6px; background: #f7f2ea; }
+.pp-key { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); }
+.pp-key .pp { width: 26px; height: 26px; color: var(--pine); }
+.cc-hints { margin: 0 0 10px; padding: 10px 14px 10px 30px; border-radius: 12px; background: #eef5f0; font-size: 17px; }
+.cc-answer { margin: 10px 0 6px; }
+.cc-answer label { display: block; font-size: 16px; font-weight: 500; margin-bottom: 6px; }
+.cc-row { display: flex; gap: 8px; }
+.cc-row input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line);
+  font: 500 20px var(--font-kid); text-transform: uppercase; letter-spacing: 1px; }
+.cc-row input:focus { border-color: var(--gold); outline: none; }
+.cc-says { min-height: 1.3em; margin: 6px 0 0; font-size: 17px; }
+.cc-says.right { color: var(--ok); font-weight: 600; }
+.cc-says.wrong { color: var(--warn); }
+.cc-hint { width: 100%; margin-top: 4px; font-size: 16px; }
+.cc-note { margin: 8px 0 0; font-size: 15px; color: var(--muted); }
+.cc-bonus { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 17px; }
+.cc-bonus p { margin: 8px 0 0; }
+.cc.done { padding: 12px 16px; }
+.cc.done > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+  font-size: 18px; font-weight: 500; color: var(--pine); }
+.cc-letter { width: 30px; height: 34px; display: grid; place-items: center; flex: none; border-radius: 6px;
+  border: 2px solid var(--gold); background: #fff6dd; font-weight: 600; }
+.cc-won { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #e3f3e8; color: #1f5e37; font-size: 17px; }
+.cc-santa { margin: 6px 0 0; color: #47403a; }
+
+/* The Elf Cipher in the workshop: a row a card, opened to show its preview beside its words to edit. */
+.cipher-pass { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.cipher-pass input { flex: 1 1 260px; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--field-edge);
+  border-radius: 10px; background: var(--field); color: inherit; }
+.elves .password { justify-content: flex-start; margin-top: 12px; }
+.elves .password span { width: 22px; height: 28px; font-size: 15px; font-family: var(--font-kid); }
+.elves .password span.later { color: #b9ab95; }
+.cipher-list { display: grid; gap: 8px; margin-top: 14px; }
+.cipher-row { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; }
+.cipher-row > summary { display: grid; grid-template-columns: 54px minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 2fr) 170px 30px;
+  gap: 10px; align-items: center; justify-items: start; padding: 10px 14px; cursor: pointer; font-size: 14px; }
+.cipher-row > summary .when { color: var(--muted); }
+.cipher-row > summary .t { font-weight: 600; overflow-wrap: anywhere; }
+.cipher-row > summary .ltr { width: 26px; height: 28px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--gold-edge);
+  background: var(--gold-soft); font-weight: 600; }
+@media (max-width: 760px) {
+  .cipher-row > summary { grid-template-columns: 50px minmax(0, 1fr) 150px; }
+  .cipher-row > summary .when, .cipher-row > summary .kind { display: none; }
+  .cipher-row > summary .ltr { display: none; }
+}
+.cipher-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; padding: 4px 14px 16px; border-top: 1px solid var(--rule); }
+@media (max-width: 900px) { .cipher-body { grid-template-columns: minmax(0, 1fr); } }
+.cipher-body h4 { margin: 12px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.cipher-preview .cc { margin-top: 0; font-family: var(--font-kid); }
+.cipher-preview .cc-won { font-family: var(--font-kid); }
+.cipher-form { display: grid; gap: 8px; align-content: start; }
+.cipher-form label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+.cipher-form input, .cipher-form select, .cipher-form textarea.f { font: inherit; font-size: 14px; color: var(--ink); padding: 6px 8px;
+  border: 1px solid var(--field-edge); border-radius: 8px; background: var(--field); }
+.elves .cipher-form textarea.f { min-height: 0; background-image: none; line-height: 1.4; font-family: inherit; }
+.cipher-form .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.cipher-form .note { margin: 0; font-size: 13px; }
+.cipher-form .note:empty { display: none; }
+.cipher-form .note.bad { color: var(--problem); }
+.muted.problem { color: var(--problem); }
+
+/* ---------- Elves' dashboard & cards ---------- */
+
+/* The elves' pages' colours, by what they're for. These are the light ones; dark mode, below, swaps them. */
+:root {
+  --page: #f6f3ee;          /* behind the panels */
+  --panel: #fff;            /* panels, drawers, tiles and letters */
+  --panel-hover: #fcfaf6;
+  --edge: #e7e0d5;          /* round a panel */
+  --rule: #efe8dd;          /* lines inside a panel */
+  --track: #efe8dd;         /* the day bar's empty hours */
+  --field: #fff;            /* inputs, choices and plain buttons */
+  --field-edge: #d9d0c3;
+  --field-hover: #f7f2ea;
+  --soft: #fbf8f2;          /* an aside: a question and Santa's answer */
+  --gold-soft: #fff8e6;
+  --gold-edge: #e0cfa6;
+  --ok-soft: #f1f7f3;       /* the quiz going on now, the shopping list's gifts */
+  --ok-soft-edge: #d8e6dc;
+  --ink-2: #4f4741;         /* a switch's hint, Santa's reply */
+  --accent: var(--pine-2);  /* switches, dials and the Ask Santa band */
+  --go: var(--pine-2);
+  --go-hover: var(--pine);
+  --link: var(--pine);      /* How it works, and folds to open */
+  --problem: #8f1d1d;
+  --pill: #eee;
+  --ok-bg: #e3f3e8; --ok-ink: #1f5e37;
+  --bad-bg: #fbe4e4; --bad-ink: #8f1d1d;
+  --warn-bg: #fdefd9; --warn-ink: #7a4310;
+  --mood-bg: #f3ecff; --mood-ink: #4d2d8f;
+  --danger-bg: #fff6f5; --danger-hover: #fdeeec; --danger-rule: #f3c7c2; --danger-ink: var(--berry-dark);
+  --alert-bg: #fff6e8; --alert-edge: #f0cf97;
+  --switch-off: #c9c2b6;
+  --dial-track: #ddd3c4;
+  --band-sleep: #5d6b8a;
+  --wg-0: #ece6dc; --wg-future: #f5f1ea; --wg-1: #bfdcc9; --wg-2: #6db38a; --wg-3: #1f5e37;
+}
+/* Dark mode, for the elves' pages only, on screen only: a printout stays light. The night is pine-black, the greens
+   lighter so they still show, and more wishes are brighter squares on the graph. */
+@media screen {
+  html[data-theme="dark"] body.elves {
+    color-scheme: dark;
+    --ink: #ece6db; --ink-2: #cfc6b8; --muted: #a39b8f;
+    --page: #0e1512; --panel: #17211c; --panel-hover: #1c2822; --edge: #29372f; --rule: #233029; --track: #2a3832;
+    --field: #111a16; --field-edge: #3a4a41; --field-hover: #1f2b25;
+    --soft: #1c2621; --gold-soft: #2e2715; --gold-edge: #6b5a33; --ok-soft: #15281f; --ok-soft-edge: #2c4a3a;
+    --accent: #2f8a5d; --go: #2a7d55; --go-hover: #236b48; --link: #7fd0a4; --problem: #ff9d9d;
+    --pill: #26332d;
+    --ok-bg: #173826; --ok-ink: #93dbb0;
+    --bad-bg: #44191c; --bad-ink: #ffadad;
+    --warn-bg: #43301a; --warn-ink: #f3c487;
+    --mood-bg: #2d2445; --mood-ink: #cbb7ff;
+    --danger-bg: #241418; --danger-hover: #2d181d; --danger-rule: #4f2529; --danger-ink: #f2878e;
+    --alert-bg: #33270f; --alert-edge: #6b5222;
+    --switch-off: #4b5a53; --dial-track: #33433b; --band-sleep: #8394c0;
+    --wg-0: #24302a; --wg-future: #1a241f; --wg-1: #24573b; --wg-2: #3f9466; --wg-3: #8fd6a8;
+  }
+  /* The letter box's ruled paper doesn't suit the night: plain fields instead. */
+  html[data-theme="dark"] body.elves textarea { background: var(--field); border-color: var(--field-edge); }
+  /* What the children and the printer get stays as they get it: the cipher card's preview and the QR cards. */
+  html[data-theme="dark"] body.elves :is(.cipher-preview, .qr-card) {
+    color-scheme: light; --ink: #2a2522; --ink-2: #4f4741; --muted: #6f655d; --field: #fff; --field-edge: #d9d0c3;
+    color: var(--ink);
+  }
+}
+/* The moon in the top bar: dark mode on and off for this phone or laptop (theme.js). */
+.theme-toggle { justify-self: end; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 1px solid rgba(255, 250, 241, 0.45); border-radius: 50%; background: none; color: var(--snow); }
+.theme-toggle:hover { background: rgba(255, 250, 241, 0.14); }
+.theme-toggle[aria-pressed="true"] { background: var(--snow); border-color: var(--snow); color: var(--pine); }
+.theme-toggle svg { width: 20px; height: 20px; }
+@media (max-width: 820px) {
+  .top { position: relative; }
+  .theme-toggle { position: absolute; top: 10px; right: 12px; }
+}
+
+body.elves { background: var(--page); }
+/* The top bar: the page's name on the left, and the elves' pages as buttons in the middle of the page, the one you're
+   on filled in. On a narrow screen the buttons go under the name. */
+.top {
+  background: var(--pine); color: var(--snow); padding: 14px 20px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px 16px;
+}
+.top h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.top nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.top nav a { padding: 7px 16px; border: 1px solid rgba(255, 250, 241, 0.45); border-radius: 999px; color: var(--snow);
+  font-size: 15px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.top nav a:hover { background: rgba(255, 250, 241, 0.14); }
+.top nav a[aria-current="page"] { background: var(--snow); border-color: var(--snow); color: var(--pine); }
+@media (max-width: 820px) {
+  .top { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+}
+.page { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+/* The workshop's panels: one column on a phone, two on a tablet, three on a wide screen; a span-2 panel takes two. */
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row dense; }
+@media (min-width: 700px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid > .span-2 { grid-column: span 2; }
+}
+@media (min-width: 1000px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* The wish graph: a row a person, a square a day, darker for more wishes. */
+.wish-graph { margin-top: 14px; overflow-x: auto; padding-bottom: 4px; }
+.wg { display: grid; grid-template-columns: max-content repeat(var(--days), minmax(6px, 1fr)); gap: 2px;
+  align-items: center; min-width: min-content; }
+.wg-name { position: sticky; left: 0; z-index: 1; align-self: stretch; display: flex; align-items: center; padding-right: 8px;
+  background: var(--panel); font-size: 13px; white-space: nowrap; } /* the names stay put while the days scroll */
+.wg-name b { margin-left: 4px; font-weight: 600; color: var(--muted); }
+.wg-month { width: 0; overflow: visible; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.wg-cell { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--wg-0); }
+.wg-cell.future { background: var(--wg-future); }
+.wg-cell.l1 { background: var(--wg-1); }
+.wg-cell.l2 { background: var(--wg-2); }
+.wg-cell.l3 { background: var(--wg-3); }
+.wg-cell.today { outline: 2px solid var(--berry); outline-offset: 0; }
+.wg-legend { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.wg-legend .wg-cell { width: 10px; }
+/* This December on the letters page: the full width, with squares no bigger than 14 px and the legend under the graph's end. */
+.december { margin-bottom: 20px; }
+.december .wg { grid-template-columns: max-content repeat(var(--days), minmax(6px, 14px)); }
+.graph-box { width: fit-content; max-width: 100%; }
+.panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 16px 18px; }
+.panel h2 { margin: 0 0 10px; font-size: 16px; font-weight: 600; }
+.stat { font-size: 28px; font-weight: 600; }
+.muted { color: var(--muted); font-size: 14px; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; background: var(--pill); }
+.pill.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.pill.bad { background: var(--bad-bg); color: var(--bad-ink); }
+.pill.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.pill.mood { background: var(--mood-bg); color: var(--mood-ink); }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.actions .btn { font-size: 14px; padding: 8px 12px; border-radius: 10px; }
+.btn.secondary { background: var(--field); color: var(--ink); border: 1px solid var(--field-edge); }
+.btn.secondary:hover { background: var(--field-hover); }
+.btn.go { background: var(--go); }
+.btn.go:hover { background: var(--go-hover); }
+.btn:disabled:not(.big) { cursor: not-allowed; }
+.driver, .sub { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+.driver h3, .sub h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.sub p { margin: 6px 0 0; font-size: 14px; }
+/* A panel's title with a control beside it, like the name filters on the shopping list and the letters. */
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.panel-head h2 { margin: 0; }
+.panel .panel-head { margin-bottom: 10px; }
+/* Letters & shopping list: the letters on two thirds of the page, the shopping list on the last third. */
+.page.wide { max-width: 1400px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+.toolbar label { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+/* A row of name buttons, one of them pressed: the letters page's filter. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 7px 16px; border: 1px solid var(--field-edge); border-radius: 999px; background: var(--field); color: inherit; font: inherit;
+  font-size: 14px; font-weight: 500; cursor: pointer; }
+.chip:hover { border-color: var(--link); }
+.chip[aria-pressed="true"] { background: var(--pine); border-color: var(--pine); color: var(--snow); }
+.letters-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.letters-col h2, .shopping-col h2 { margin: 0 0 10px; font-size: 18px; font-weight: 600; }
+.letters-col .wishes { margin-top: 0; }
+.shopping-col { position: sticky; top: 16px; }
+@media (max-width: 860px) { .letters-layout { grid-template-columns: minmax(0, 1fr); } .shopping-col { position: static; } }
+.shop-list { list-style: none; margin: 0; padding: 0; }
+.shop-list li { border-bottom: 1px solid var(--rule); }
+.shop-list li:last-child { border-bottom: 0; }
+.shop-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; align-items: baseline; padding: 9px 0; cursor: pointer; }
+.shop-list .item { font-size: 15px; overflow-wrap: anywhere; }
+.shop-list .who { grid-column: 2; font-size: 13px; color: var(--muted); }
+.shop-list input:checked ~ .item { text-decoration: line-through; color: var(--muted); }
+.shop-list li.empty { padding: 9px 0; color: var(--muted); }
+.print-only { display: none; }
+@media print {
+  body.print-shopping .toolbar, body.print-shopping .letters-col, body.print-shopping .december { display: none !important; }
+  body.print-shopping .letters-layout { display: block; }
+  body.print-shopping .shopping-col { position: static; border: 0; padding: 0; }
+  body.print-shopping .shopping-col h2 { font-size: 22px; }
+  body.print-shopping .print-only { display: block; margin: 0 0 10px; color: #555; }
+}
+select.filter { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--field-edge); border-radius: 10px;
+  background: var(--field); color: inherit; max-width: 100%; }
+.speed { display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
+.speed output { font-weight: 600; }
+/* The dials: a big round handle that's easy to catch with a thumb on a phone, on a track filled up to it (--fill is
+   kept by train-panel.js; Firefox fills it by itself). */
+.speed input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 36px; margin: 0;
+  background: transparent; cursor: pointer; }
+.speed input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--dial-track) var(--fill, 0%)); }
+.speed input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 30px;
+  margin-top: -11px; border-radius: 50%; background: var(--accent); border: 3px solid var(--panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.speed input[type="range"]::-moz-range-track { height: 8px; border-radius: 4px; background: var(--dial-track); }
+.speed input[type="range"]::-moz-range-progress { height: 8px; border-radius: 4px; background: var(--accent); }
+.speed input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+  border: 3px solid var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.speed input[type="range"]:focus-visible { outline: 3px solid var(--gold, #f1b437); outline-offset: 2px; border-radius: 18px; }
+.speed input:disabled { cursor: not-allowed; opacity: 0.5; }
+/* From and To for the idle surprises and sleep mode, and the weather report's town. */
+.hours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font-size: 14px; }
+.hours label { display: inline-flex; align-items: center; gap: 6px; }
+.hours input[type="time"], .town input { font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid var(--field-edge);
+  border-radius: 10px; background: var(--field); color: inherit; min-height: 40px; }
+.town { display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
+.town .row { display: flex; gap: 8px; }
+.town input { flex: 1 1 auto; min-width: 0; }
+.town .btn { flex: none; font-size: 14px; padding: 8px 12px; border-radius: 10px; }
+.sub > .pills { margin-top: 6px; }
+#homeNote, #hoursNote, #sleepNote, #surprisesStatus { margin: 6px 0 0; }
+#homeNote:empty, #hoursNote:empty, #sleepNote:empty { display: none; }
+.driver #driverNote { margin: 8px 0 0; }
+.driver #driverNote:empty { display: none; }
+#voiceNote { margin: 8px 0 0; }
+#voiceNote:empty { display: none; }
+/* The speaker test line: the letter box's look, at the dashboard's size. */
+.elves textarea.voice-text { display: block; min-height: 0; margin-top: 12px; padding: 8px 10px; border-width: 1px;
+  border-radius: 10px; font-family: inherit; font-size: 14px; line-height: 1.4; }
+#uptime, #spUptime { font-variant-numeric: tabular-nums; }
+.driver-page { max-width: 560px; margin: 0 auto; }
+/* The driver's page in sleep mode: a quiet card instead of the controls. */
+.driver-page.asleep { text-align: center; padding: 28px 22px; }
+.driver-page.asleep .asleep-title { margin: 14px 0 8px; font-size: 19px; font-weight: 500; color: var(--pine); }
+#trainStatus .stale, #speakerStatus .problem, #micStatus .problem, #claudeStatus .problem, #scenarioStatus .problem {
+  color: var(--problem); font-weight: 600; }
+/* A row of pills that wraps, with room between the rows. */
+.pills { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.tag-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.tag-list .tag { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); }
+/* Costs: Claude and Scenario, each a part with its pills, then the spend, its detail and a note on where the numbers
+   come from. */
+#claudeStatus, #scenarioStatus { margin: 8px 0 10px; }
+.drawer p.small { margin: 10px 0 0; font-size: 13px; }
+
+/* ---------- The workshop: status tiles, the day bar and the drawers ---------- */
+
+/* The tiles: a line each for the train, sleep mode, the surprises, Santa's voice and ears, today's spend and the Pi, with
+   a dot for how it's doing. They stay at the top while the page scrolls, and a tap opens that part's drawer. Three to a
+   row on a phone. */
+.tiles { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px;
+  margin: 0 -16px; padding: 10px 16px; background: var(--page); }
+.tile { display: grid; gap: 2px; align-content: start; min-width: 0; padding: 8px 10px; border: 1px solid var(--edge);
+  border-radius: 12px; background: var(--panel); color: inherit; font: inherit; text-align: left; }
+.tile:hover { border-color: var(--accent); }
+.tile-k { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.tile-v { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #b9b0a4; }
+.tile[data-state="ok"] .dot { background: var(--ok); }
+.tile[data-state="warn"] .dot { background: var(--warn); }
+.tile[data-state="bad"] .dot { background: var(--berry); }
+@media (max-width: 700px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px 16px; }
+  .tile { gap: 0; padding: 5px 8px; border-radius: 10px; line-height: 1.25; }
+  .tile-k { gap: 5px; font-size: 11px; }
+  .dot { width: 7px; height: 7px; }
+  .tile-v { font-size: 12.5px; }
+}
+/* The day bar: sleep mode's, Ask Santa's and the idle surprises' hours across the 24 hours of the day, a red line for
+   now. Each name opens its drawer. */
+.day { display: grid; grid-template-columns: 84px minmax(0, 1fr) 92px; gap: 6px 12px; align-items: center;
+  margin: 6px 0 4px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+  font-size: 13px; }
+.day:empty { display: none; }
+.lane-name { justify-self: start; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600;
+  text-align: left; }
+.lane-name:hover { color: var(--link); text-decoration: underline; }
+.track { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
+.band { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+.band.sleep { background: var(--band-sleep); }
+.band.ears { background: var(--accent); }
+.band.fun { background: var(--gold); }
+.now { position: absolute; top: -4px; bottom: -4px; left: var(--now, 0); width: 2px; margin-left: -1px;
+  background: var(--berry); }
+.lane-hours { color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-axis { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+@media (max-width: 560px) {
+  .day { grid-template-columns: 66px minmax(0, 1fr) 80px; gap: 6px 8px; padding: 10px 12px; font-size: 12px; }
+}
+/* The drawers: a bar for each part of the workshop, with its live pills, so that a closed one still says how it's doing;
+   one open at a time. Inside, the parts sit side by side as far as the width allows, one under the other on a phone. Opening one from a tile
+   scrolls it to just below the tiles. */
+.drawer { margin-top: 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
+  scroll-margin-top: calc(var(--tiles-h, 0px) + 10px); }
+.drawer > summary { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 14px 46px 14px 18px; border-radius: 14px; cursor: pointer; list-style: none; }
+.drawer > summary::-webkit-details-marker { display: none; }
+.drawer > summary::after { content: ""; position: absolute; right: 20px; top: 50%; width: 9px; height: 9px;
+  margin-top: -7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg);
+  transition: transform .15s; }
+.drawer[open] > summary::after { margin-top: -2px; transform: rotate(-135deg); }
+.drawer > summary:hover { background: var(--panel-hover); }
+.drawer[open] > summary { border-bottom: 1px solid var(--rule); border-radius: 14px 14px 0 0; }
+.drawer-title { margin: 0 auto 0 0; font-size: 17px; font-weight: 600; }
+.drawer-pills { justify-content: flex-end; }
+.drawer-pills:empty { display: none; }
+.drawer-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 0 32px;
+  padding: 0 18px 18px; }
+.drawer-body > .part > :is(.sub, .driver):first-child { margin-top: 14px; padding-top: 0; border-top: 0; }
+@media (max-width: 640px) {
+  .drawer > summary { padding: 12px 42px 12px 14px; }
+  .drawer-pills { justify-content: flex-start; }
+  .drawer-body { padding: 0 14px 16px; }
+  .drawer-body > .part + .part > :is(.sub, .driver):first-child { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
+}
+/* The Pi's drawer: the whole Pi, in red, with outlined buttons that only fill when pressed. */
+.drawer.danger { border: 2px solid var(--berry); background: var(--danger-bg); }
+.drawer.danger .drawer-title { color: var(--danger-ink); }
+.drawer.danger > summary:hover { background: var(--danger-hover); }
+.drawer.danger[open] > summary, .drawer.danger .sub { border-color: var(--danger-rule); }
+/* A part's longer explanation, folded away under How it works. */
+.how { margin-top: 4px; font-size: 13px; }
+.how > summary { display: inline-block; color: var(--link); font-weight: 500; cursor: pointer; list-style: none; }
+.how > summary::-webkit-details-marker { display: none; }
+.how > summary::after { content: " ▾"; }
+.how[open] > summary::after { content: " ▴"; }
+.sub .how p, .driver .how p { margin: 4px 0 0; font-size: 13px; }
+.btn.danger { background: var(--field); color: var(--danger-ink); border: 1px solid var(--berry); }
+.btn.danger:hover:not(:disabled) { background: var(--berry); color: #fff; }
+#powerNote { margin: 10px 0 0; color: var(--danger-ink); }
+#piStatus { margin: 0 0 10px; }
+#powerNote:empty { display: none; }
+
+.alert { background: var(--alert-bg); border: 1px solid var(--alert-edge); border-left: 5px solid var(--warn); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; }
+.alert strong { display: block; margin-bottom: 2px; }
+
+.wishes { display: grid; gap: 12px; margin-top: 16px; }
+.wish { background: var(--panel); border: 1px solid var(--edge); border-radius: 14px; padding: 14px 16px; display: grid; gap: 8px; grid-template-columns: 1fr auto; }
+.wish .meta { font-size: 13px; color: var(--muted); }
+.wish .text { font-size: 17px; margin: 2px 0; }
+.wish .reply { font-size: 15px; color: var(--ink-2); border-left: 3px solid var(--danger-rule); padding-left: 10px; margin: 4px 0; }
+.wish img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+.gifts { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.gifts label { display: inline-flex; gap: 6px; align-items: center; background: var(--ok-soft); border: 1px solid var(--ok-soft-edge); border-radius: 999px; padding: 3px 10px; font-size: 14px; cursor: pointer; }
+.gifts input:checked + span { text-decoration: line-through; color: var(--muted); }
+
+.login { max-width: 340px; margin: 12vh auto; text-align: center; }
+.login input { width: 100%; font-size: 28px; letter-spacing: 10px; text-align: center; padding: 10px; border-radius: 12px; border: 2px solid var(--field-edge);
+  background: var(--field); color: inherit; margin: 12px 0; }
+
+/* Printable QR cards */
+.cards { display: grid; gap: 24px; }
+.qr-card { display: grid; grid-template-columns: minmax(220px, 300px) 1fr; gap: 24px; background: #fff; border: 1px solid #e7e0d5; border-radius: 16px; padding: 20px; page-break-inside: avoid; }
+.qr-card .ticket { align-self: start; border: 3px dashed var(--berry); border-radius: 14px; padding: 16px; text-align: center; font-family: var(--font-kid); }
+.qr-card .ticket h2 { margin: 0 0 4px; font-size: 26px; color: var(--pine); font-weight: 600; }
+.qr-card .ticket p { margin: 6px 0 0; font-size: 15px; }
+.qr-card .ticket svg { width: 100%; height: auto; }
+.qr-card .url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+.lego svg { width: 100%; max-width: 460px; height: auto; display: block; }
+.parts { border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.parts td, .parts th { padding: 4px 10px 4px 0; text-align: left; }
+@media (max-width: 720px) { .qr-card { grid-template-columns: 1fr; } }
+/* Cards without their LEGO plans: side by side, and several to a printed page. */
+.cards.tickets { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.qr-card.ticket-only { grid-template-columns: minmax(0, 1fr); }
+@media print {
+  .top, .no-print { display: none !important; }
+  body.elves { background: #fff; }
+  .qr-card { border: 0; page-break-after: always; }
+  .cards.tickets .qr-card { page-break-after: auto; break-inside: avoid; }
+}
+
+/* Ask Santa, in the Audio panel's Microphone section: the questions and Santa's answers. */
+#speakerStatus { margin-top: 6px; }
+.asked { margin-top: 12px; font-size: 14px; }
+.asked > summary { cursor: pointer; font-weight: 600; color: var(--link); }
+.asked .qa { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--gold-edge); background: var(--soft); border-radius: 0 8px 8px 0; }
+.asked .qa.flag { border-left-color: var(--warn); }
+.asked .qa .when { color: var(--muted); font-size: 12px; }
+.asked .qa .q { font-weight: 600; overflow-wrap: anywhere; }
+.asked .qa .a { margin-top: 2px; overflow-wrap: anywhere; }
+.asked .qa .heads { margin-top: 4px; color: var(--warn-ink); font-weight: 600; }
+
+/* The quiz, in the Audio panel's Quiz section: the question going on now, and changing a question of the next quiz. */
+.quiz-now { margin-top: 12px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--ok-soft); border-radius: 0 8px 8px 0; font-size: 14px; }
+.quiz-now .when { color: var(--muted); font-size: 12px; }
+.quiz-now .q { font-weight: 600; overflow-wrap: anywhere; }
+.quiz-now .a { margin-top: 2px; overflow-wrap: anywhere; }
+.quiz-now .btn:disabled { opacity: .5; }
+.asked .qa .actions { margin-top: 6px; }
+.quiz-edit { margin-top: 8px; display: grid; gap: 8px; }
+.quiz-edit label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.quiz-edit input, .elves .quiz-edit textarea { font: inherit; font-size: 14px; font-weight: 400; padding: 6px 8px;
+  border: 1px solid var(--field-edge); border-radius: 8px; background: var(--field); color: inherit; min-height: 0; width: 100%;
+  box-sizing: border-box; }
+/* House lights: the IKEA hub's lamps and plugs, a row each, with their switches and choices; the list takes the drawer's
+   whole width. */
+.drawer-body > .part.wide { grid-column: 1 / -1; }
+.house-list { margin-top: 6px; }
+.house-dev { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.house-dev:first-child { border-top: 0; }
+.house-dev .house-name { flex: 1 1 190px; display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.house-dev .house-name .muted { font-size: 13px; }
+.house-dev .toggle { margin: 0; }
+.house-dev .actions { margin: 0; }
+.house-run { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.house-run select { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px solid var(--field-edge); border-radius: 10px;
+  background: var(--field); color: var(--ink); }
+.house-run select:disabled { opacity: .55; }

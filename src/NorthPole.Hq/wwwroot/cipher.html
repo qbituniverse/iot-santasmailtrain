@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="application-name" content="Mail Train">
+  <meta name="apple-mobile-web-app-title" content="Mail Train">
+  <meta name="theme-color" content="#0e3b2c">
+  <meta name="robots" content="noindex">
+  <title>Elf Cipher</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/theme.js?v=1"></script>
+</head>
+<body class="elves">
+  <header class="top">
+    <h1>Elf Cipher</h1>
+    <nav aria-label="The elves' pages"><a href="/elves.html">Workshop</a><a href="/letters.html">Letters &amp; shopping list</a><a href="/cipher.html" aria-current="page">Elf Cipher</a><a href="/cards.html">QR cards</a></nav>
+  </header>
+
+  <main class="page wide">
+    <p id="needLogin" class="muted" hidden>Please <a href="/elves.html">log in to the workshop</a> first.</p>
+    <div id="app" hidden>
+      <p class="alert" id="cipherResting" role="status" hidden>The Elf Cipher is resting: no card comes, and the children's
+        pages, the board and the workshop's menu say nothing of it. Its cards and password stay saved here. To bring it back,
+        set <code>"Cipher": { "Enabled": true }</code> in HQ's settings and restart HQ.</p>
+      <div class="grid">
+        <section class="panel span-2" aria-labelledby="passTitle">
+          <h2 id="passTitle">The password</h2>
+          <p class="muted">Each card the children crack, or the elves crack at bedtime, wins one letter of it, in a jumbled
+            order that stays the same for this password: each card below shows the letter it wins. Spaces don't count. The
+            children see only a jumbled pile of the letters they've won, and put it in order on Christmas Eve.</p>
+          <form class="cipher-pass" id="passForm" novalidate>
+            <input id="password" autocomplete="off" spellcheck="false" aria-label="The password">
+            <button class="btn go" type="submit">Save the password</button>
+          </form>
+          <p class="muted" id="passNote"></p>
+          <div class="password" id="passLetters"></div>
+        </section>
+        <section class="panel" aria-labelledby="whenTitle">
+          <h2 id="whenTitle">The timetable</h2>
+          <ul class="muted" id="timetable"></ul>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-top: 16px" aria-labelledby="cardsTitle">
+        <div class="panel-head">
+          <h2 id="cardsTitle">The cards</h2>
+          <div class="actions" style="margin: 0">
+            <button class="btn go" type="button" id="draftAll">Draft the empty cards with Claude</button>
+            <button class="btn secondary" type="button" id="clearProgress">Clear progress</button>
+          </div>
+        </div>
+        <p class="muted" id="cardsNote"></p>
+        <p class="muted" id="fetchNote" role="status"></p>
+        <div class="cipher-list" id="cards"></div>
+      </section>
+    </div>
+  </main>
+
+<script src="/js/cipher-card.js?v=1"></script>
+<script src="/js/elves-nav.js?v=1"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const C = window.CipherCard, esc = C.esc;
+  const shortDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const clock = t => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const pillClass = { 'Solved': 'ok', 'Cracked by the elves': 'ok', 'On the phones': 'warn', 'Waiting at the North Pole': 'warn', 'Not written': 'bad' };
+  const isCode = k => ['Caesar', 'Morse', 'Pigpen', 'Numbers'].includes(k);
+  let view = null;
+  let timer = null;
+  const shown = {}; // each card's data as last drawn, so a refresh redraws only what changed
+
+  async function api(path, options) {
+    const res = await fetch('/api/elves/cipher' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    if (res.status === 401) { $('needLogin').hidden = false; $('app').hidden = true; throw new Error('login'); }
+    return res;
+  }
+  const problem = async res => { const b = await res.json().catch(() => ({})); return b.detail || b.title || `Something went wrong (${res.status})`; };
+
+  async function load() {
+    clearTimeout(timer);
+    try {
+      const res = await api('');
+      if (res.ok) { view = await res.json(); render(); $('app').hidden = false; }
+    } catch (e) { if (e.message === 'login') return; }
+    const busy = view && (view.drafting.running || (view.fetch && !view.fetch.done));
+    timer = setTimeout(load, busy ? 3000 : 20000);
+  }
+
+  function render() {
+    const v = view;
+    if (document.activeElement !== $('password') && !$('password').dataset.dirty) $('password').value = v.password;
+    const n = v.passwordLetters;
+    $('passNote').textContent = n === v.days ? `${n} letters, one for each card.`
+      : n === 0 ? `No password yet. It needs ${v.days} letters; until then a won letter shows as a star.`
+      : `${n} of ${v.days} letters so far: the cards after card ${n} would give a star.`;
+    $('passNote').className = n === v.days ? 'muted' : 'muted problem';
+    // The password in order, each letter gold once the card that wins it is cracked; the cards win them jumbled up.
+    const letters = [...v.password.toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '')];
+    const winner = {};
+    v.cards.forEach(c => { if (c.letterAt != null) winner[c.letterAt] = c; });
+    $('passLetters').innerHTML = letters.map((l, i) => {
+      const c = winner[i];
+      const won = c && (c.status === 'Solved' || c.status === 'Cracked by the elves');
+      return `<span class="${won ? 'got' : 'later'}" title="${c ? `Card ${c.day}${won ? ', won' : ''}` : ''}">${esc(l)}</span>`;
+    }).join('');
+
+    $('timetable').innerHTML = [
+      `The cards: ${shortDay(v.firstDay)} to ${shortDay(v.lastDay)}, each waiting at the North Pole from ${esc(v.morningFrom)}.`,
+      v.mailUntil ? `Letters to Santa until ${shortDay(v.mailUntil)}${v.eveningFrom ? `; on the days with both, letters open at ${esc(v.eveningFrom)}` : ''}.` : 'Letters to Santa all season.',
+      `Bedtime ${esc(v.bedtime)}: a card still unsolved then is cracked by the elves, letter and all.`,
+      `Claude has spent $${v.spendUsd.toFixed(4)} on the cards.`,
+    ].map(t => `<li>${t}</li>`).join('');
+
+    const notWritten = v.cards.filter(c => c.status === 'Not written').length;
+    const d = v.drafting;
+    $('draftAll').hidden = !v.claudeAvailable;
+    $('draftAll').disabled = d.running || notWritten === 0;
+    $('draftAll').textContent = d.running ? `Claude is drafting card ${d.current ?? ''} (${d.done} of ${d.total})…` : 'Draft the empty cards with Claude';
+    $('cardsNote').textContent = (!v.claudeAvailable ? 'Claude is off, so the elves write the cards themselves: open a card to fill it in. ' : '') +
+      (notWritten ? `${notWritten} card${notWritten === 1 ? '' : 's'} still to write. ` : 'Every card is written. ') +
+      (d.problem ? `Last problem: ${d.problem}` : '');
+    $('fetchNote').textContent = v.fetch ? `The train: ${v.fetch.steps.at(-1)}` : '';
+
+    for (const c of v.cards) drawCard(c);
+  }
+
+  function drawCard(c) {
+    const json = JSON.stringify(c);
+    let row = document.querySelector(`.cipher-row[data-day="${c.day}"]`);
+    if (row && (shown[c.day] === json || row.dataset.dirty)) return;
+    shown[c.day] = json;
+    const open = row?.open ?? false;
+    const html = `<summary><span>Card ${c.day}</span><span class="when">${shortDay(c.date)}</span>` +
+      `<span class="kind">${esc(C.kinds[c.card.kind] || c.card.kind)}</span><span class="t">${esc(c.card.title || '—')}</span>` +
+      `<span class="pill ${pillClass[c.status] || ''}">${esc(c.status)}</span><span class="ltr">${esc(c.letter || '')}</span></summary>` +
+      `<div class="cipher-body"><div class="cipher-preview"><h4>As the children see it</h4>${preview(c)}</div>${form(c)}</div>`;
+    if (!row) {
+      row = document.createElement('details');
+      row.className = 'cipher-row';
+      row.dataset.day = c.day;
+      $('cards').appendChild(row);
+    }
+    row.innerHTML = html;
+    row.open = open;
+  }
+
+  function preview(c) {
+    const p = c.preview, card = c.card;
+    return `<article class="cc">${C.puzzle(p)}` +
+      (p.hints.length ? `<ul class="cc-hints">${p.hints.map((h, i) => `<li><b>Hint ${i + 1}:</b> ${esc(h)}</li>`).join('')}</ul>` : '') +
+      `<div class="cc-won"><b>Answer:</b> ${esc(card.answer || '—')}` +
+      (card.alternatives.length ? ` <span class="muted">(also ${card.alternatives.map(esc).join(', ')})</span>` : '') +
+      (card.solvedLine ? `<p class="cc-santa">Santa says: ${esc(card.solvedLine)}</p>` : '') + '</div>' +
+      (p.bonus ? `<p><b>Bonus:</b> ${esc(p.bonus)} <span class="muted">Answer: ${esc(card.bonusAnswer)}</span></p>` : '') + '</article>';
+  }
+
+  function form(c) {
+    const card = c.card, d = c.day, sent = !!card.deliveredAt;
+    const kinds = Object.entries(C.kinds).map(([k, label]) => `<option value="${k}"${k === card.kind ? ' selected' : ''}>${label}</option>`).join('');
+    const facts = [
+      card.brain ? (card.brain === 'elves' ? 'Written by the elves'
+        : `Drafted by ${esc(card.brain)}${card.usage ? ` for $${card.usage.estimatedCostUsd.toFixed(4)}` : ''}`) : 'Not written yet',
+      sent ? `sent ${clock(card.deliveredAt)}${card.byReindeer ? ' by Rudolph' : ''}` : null,
+      card.hintsShown ? `${card.hintsShown} hint${card.hintsShown === 1 ? '' : 's'} used` : null,
+      card.tries ? `${card.tries} wrong ${card.tries === 1 ? 'try' : 'tries'}` : null,
+      c.crackAt ? `the elves crack it ${clock(c.crackAt)}` : null,
+    ].filter(Boolean).join(' · ');
+    const hint = i => esc(card.hints[i] || '');
+    return `<form class="cipher-form" data-day="${d}" novalidate>
+      <h4>The card's words</h4>
+      <p class="note">${facts}</p>
+      <div class="two"><label>Kind<select name="kind">${kinds}</select></label>
+        <label>Title<input name="title" value="${esc(card.title)}"></label></div>
+      <label>The elves' story<textarea class="f" name="story" rows="2">${esc(card.story)}</textarea></label>
+      <label>The puzzle, or what to do with the code<textarea class="f" name="puzzle" rows="3">${esc(card.puzzle)}</textarea></label>
+      <label${isCode(card.kind) ? '' : ' hidden'} data-codes>The secret message (HQ turns it into the code)<textarea class="f" name="message" rows="2">${esc(card.message)}</textarea></label>
+      <label${card.kind === 'Caesar' ? '' : ' hidden'} data-caesar>Places each letter moves<input name="shift" type="number" min="1" max="25" value="${card.shift}"></label>
+      <div class="two"><label>Answer<input name="answer" value="${esc(card.answer)}"></label>
+        <label>Also accept (commas between)<input name="alternatives" value="${esc(card.alternatives.join(', '))}"></label></div>
+      <label>Hint 1<input name="hint1" value="${hint(0)}"></label>
+      <label>Hint 2<input name="hint2" value="${hint(1)}"></label>
+      <div class="two"><label>Bonus question<input name="bonus" value="${esc(card.bonus)}"></label>
+        <label>Bonus answer<input name="bonusAnswer" value="${esc(card.bonusAnswer)}"></label></div>
+      <label>What Santa says when it's cracked<input name="solvedLine" value="${esc(card.solvedLine)}"></label>
+      <div class="actions"><button class="btn go" type="submit">Save changes</button>
+        <button class="btn secondary" type="button" data-act="hold">${card.held ? 'Let it go' : 'Hold this day back'}</button>
+        <button class="btn secondary" type="button" data-act="send"${sent || c.status === 'Not written' ? ' disabled' : ''}>Send it now, to try</button></div>
+      ${view.claudeAvailable && !sent ? `<h4>Redraft with Claude</h4>
+      <div class="cipher-pass" style="margin: 0"><input name="note" placeholder="Anything to ask for, such as: about Captain Puddle">
+        <button class="btn secondary" type="button" data-act="draft">Redraft this card</button></div>` : ''}
+      <p class="note" data-note role="status"></p>
+    </form>`;
+  }
+
+  // Typing in a card's form keeps it as it is through the page's refreshes until it's saved.
+  $('cards').addEventListener('input', e => {
+    const form = e.target.closest('form.cipher-form');
+    if (!form) return;
+    form.closest('.cipher-row').dataset.dirty = '1';
+    if (e.target.name === 'kind') {
+      form.querySelector('[data-codes]').hidden = !isCode(e.target.value);
+      form.querySelector('[data-caesar]').hidden = e.target.value !== 'Caesar';
+    }
+  });
+
+  function edits(form) {
+    const f = name => form.elements[name]?.value ?? '';
+    return {
+      kind: f('kind'), title: f('title'), story: f('story'), puzzle: f('puzzle'), message: f('message'),
+      shift: parseInt(f('shift'), 10) || null, answer: f('answer'),
+      alternatives: f('alternatives').split(',').map(s => s.trim()).filter(Boolean),
+      hints: [f('hint1'), f('hint2')].filter(s => s.trim()), bonus: f('bonus'), bonusAnswer: f('bonusAnswer'), solvedLine: f('solvedLine'),
+    };
+  }
+
+  function settle(form, text, bad) {
+    const row = form.closest('.cipher-row');
+    delete row.dataset.dirty;
+    shown[row.dataset.day] = '';
+    load().then(() => {
+      const note = document.querySelector(`.cipher-row[data-day="${row.dataset.day}"] [data-note]`);
+      if (note) { note.textContent = text; note.className = 'note' + (bad ? ' bad' : ''); }
+    });
+  }
+
+  $('cards').addEventListener('submit', async e => {
+    const form = e.target.closest('form.cipher-form');
+    if (!form) return;
+    e.preventDefault();
+    const res = await api(`/${form.dataset.day}`, { method: 'PUT', body: JSON.stringify(edits(form)) });
+    settle(form, res.ok ? 'Saved.' : await problem(res), !res.ok);
+  });
+
+  $('cards').addEventListener('click', async e => {
+    const button = e.target.closest('button[data-act]');
+    if (!button) return;
+    const form = button.closest('form.cipher-form'), day = form.dataset.day, card = view.cards.find(c => c.day === +day);
+    const note = form.querySelector('[data-note]');
+    button.disabled = true;
+    if (button.dataset.act === 'hold') {
+      const res = await api(`/${day}/hold`, { method: 'POST', body: JSON.stringify({ held: !card.card.held }) });
+      settle(form, res.ok ? (card.card.held ? 'Let go: it waits at the North Pole on its day.' : 'Held back: it stays at the North Pole.') : await problem(res), !res.ok);
+    } else if (button.dataset.act === 'send') {
+      if (!confirm(`Send the train for card ${day} now? The children will see it on their phones, and can solve it. Clear progress puts it back afterwards.`)) { button.disabled = false; return; }
+      const res = await api(`/${day}/send`, { method: 'POST' });
+      settle(form, res.ok ? 'The train is on its way for it: follow it above.' : await problem(res), !res.ok);
+    } else if (button.dataset.act === 'draft') {
+      if (form.closest('.cipher-row').dataset.dirty && !confirm('Redrafting replaces your unsaved changes. Go ahead?')) { button.disabled = false; return; }
+      button.textContent = 'Claude is writing…';
+      note.textContent = '';
+      const res = await api(`/${day}/draft`, { method: 'POST', body: JSON.stringify({ note: form.elements.note.value }) });
+      settle(form, res.ok ? 'Redrafted: read it through.' : await problem(res), !res.ok);
+    }
+  });
+
+  $('passForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const res = await api('/password', { method: 'POST', body: JSON.stringify({ password: $('password').value }) });
+    delete $('password').dataset.dirty;
+    if (!res.ok) { $('passNote').textContent = await problem(res); $('passNote').className = 'muted problem'; return; }
+    load();
+  });
+  $('password').addEventListener('input', () => { $('password').dataset.dirty = '1'; });
+
+  $('draftAll').addEventListener('click', async () => {
+    $('draftAll').disabled = true;
+    const res = await api('/draft', { method: 'POST' });
+    if (!res.ok) $('cardsNote').textContent = await problem(res);
+    load();
+  });
+
+  $('clearProgress').addEventListener('click', async () => {
+    if (!confirm('Clear the progress? Every card goes back to unsent and unsolved, and the children\'s letters go too. The cards\' words and the password stay.')) return;
+    await api('/clear', { method: 'POST' });
+    for (const k of Object.keys(shown)) shown[k] = '';
+    load();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

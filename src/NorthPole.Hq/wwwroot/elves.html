@@ -1,0 +1,1635 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="application-name" content="Mail Train">
+  <meta name="apple-mobile-web-app-title" content="Mail Train">
+  <meta name="theme-color" content="#0e3b2c">
+  <meta name="robots" content="noindex">
+  <title>Elves' workshop</title>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/theme.js?v=1"></script>
+</head>
+<body class="elves">
+  <header class="top">
+    <h1>Elves' workshop</h1>
+    <nav aria-label="The elves' pages"><a href="/elves.html" aria-current="page">Workshop</a><a href="/letters.html">Letters &amp; shopping list</a><a href="/cipher.html" data-cipher hidden>Elf Cipher</a><a href="/cards.html">QR cards</a></nav>
+  </header>
+
+  <section id="login" class="login" hidden>
+    <h2>Grown-ups only</h2>
+    <p class="muted">Enter the elves' PIN</p>
+    <form id="loginForm">
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-label="PIN">
+      <button class="btn big" type="submit">Open the workshop</button>
+      <p class="error" id="loginError" role="alert"></p>
+    </form>
+  </section>
+
+  <main id="app" class="page workshop" hidden>
+    <div id="alerts"></div>
+
+    <nav class="tiles" id="tiles" aria-label="At a glance">
+      <button type="button" class="tile" data-open="dTrain"><span class="tile-k"><span class="dot" aria-hidden="true"></span>Train</span><span class="tile-v" id="tileTrain">Checking…</span></button>
+      <button type="button" class="tile" data-open="dPower"><span class="tile-k"><span class="dot" aria-hidden="true"></span>Sleep</span><span class="tile-v" id="tileSleep">Checking…</span></button>
+      <button type="button" class="tile" data-open="dFun"><span class="tile-k"><span class="dot" aria-hidden="true"></span>Surprises</span><span class="tile-v" id="tileSurprises">Checking…</span></button>
+      <button type="button" class="tile" data-open="dVoice"><span class="tile-k"><span class="dot" aria-hidden="true"></span>Voice and ears</span><span class="tile-v" id="tileVoice">Checking…</span></button>
+      <button type="button" class="tile" data-open="dCosts"><span class="tile-k"><span class="dot" aria-hidden="true"></span>Spent today</span><span class="tile-v" id="tileCosts">Checking…</span></button>
+      <button type="button" class="tile" data-open="dPi"><span class="tile-k"><span class="dot" aria-hidden="true"></span>The Pi</span><span class="tile-v" id="tilePi">Checking…</span></button>
+    </nav>
+
+    <section class="day" id="dayBar" aria-label="Today's hours"></section>
+
+    <details class="drawer" name="workshop" id="dTrain">
+      <summary><h2 class="drawer-title">Train</h2><span class="pills drawer-pills" id="sumTrain"></span></summary>
+      <div class="drawer-body" id="trainPanel">
+        <div class="part">
+          <section class="sub" aria-labelledby="runTitle">
+            <h3 id="runTitle">Run</h3>
+            <div id="trainStatus" class="muted">Checking…</div>
+            <label class="toggle" for="listenSwitch">
+              <input type="checkbox" id="listenSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Listen for the train</span><span class="hint" id="listenHint">Checking…</span></span>
+            </label>
+            <label class="speed" for="runSpeed">
+              <span>Run speed: letters and test runs go at <output id="runSpeedOut" for="runSpeed">50</output></span>
+              <input type="range" id="runSpeed" min="5" max="70" step="5" value="50">
+            </label>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="resetTitle">
+            <h3 id="resetTitle">Train reset</h3>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">Stops whatever the train is doing and sends it forward to the mailbox, round the loop if it
+                must. The train also comes back this way before a letter when the Pi doesn't know it's at the mailbox. If the
+                Pi knows it's there already, it stays put.</p>
+            </details>
+            <label class="speed" for="resetSpeed">
+              <span>Reset speed: back to the mailbox at <output id="resetSpeedOut" for="resetSpeed">50</output></span>
+              <input type="range" id="resetSpeed" min="5" max="70" step="5" value="50">
+            </label>
+            <div class="actions">
+              <button class="btn secondary" id="resetTrain" disabled>Reset train</button>
+            </div>
+            <p class="muted" id="resetNote" role="status"></p>
+          </section>
+          <section class="sub" aria-labelledby="testRunTitle">
+            <h3 id="testRunTitle">Test run</h3>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">A lap with no letter, to check the train and the station: the flag goes up, the signal turns
+                green, and the train runs to the North Pole, waits there 2 s and comes home. No Claude and no Santa, so it
+                costs nothing. Each sensor has 60 s to see the train. It needs the train connected, or a dry run.</p>
+            </details>
+            <div class="actions">
+              <button class="btn go" id="testRunToggle" data-cmd="TestRun" disabled>Start test run</button>
+            </div>
+          </section>
+          <section class="sub" aria-labelledby="dryRunTitle">
+            <h3 id="dryRunTitle">Dry run</h3>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">A pretend train with the real station, for trying letters and test runs without the hub. You
+                play the sensors: your hand at the North Pole sensor, then the magnet at the mailbox contact for home,
+                within 60 s each. A restart of the signal box ends it too.</p>
+            </details>
+            <div class="actions">
+              <button class="btn secondary" data-cmd="DryRunOn" id="dryRunStart" disabled>Start dry run</button>
+              <button class="btn secondary" data-cmd="DryRunOff" id="dryRunStop" hidden>Stop dry run</button>
+            </div>
+          </section>
+        </div>
+        <div class="part">
+          <section class="driver" aria-labelledby="driverTitle">
+            <h3 id="driverTitle">Train driver</h3>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">Drive the train yourself. Letters still go meanwhile, as pretend runs with the train left
+                where it is; Stop driving, the standby or switching off Listen for the train hands the train back.</p>
+            </details>
+            <div class="actions">
+              <button class="btn go" id="driveToggle" data-cmd="DrivingOn" disabled>Start driving</button>
+            </div>
+            <div class="actions">
+              <button class="btn go" data-drive="reverse">&larr; Reverse</button>
+              <button class="btn" data-cmd="Stop">Stop</button>
+              <button class="btn go" data-drive="forward">Forward &rarr;</button>
+            </div>
+            <label class="speed" for="speed">
+              <span>Speed <output id="speedOut" for="speed">30</output> of <span id="speedMax">70</span></span>
+              <input type="range" id="speed" min="0" max="70" step="10" value="30">
+            </label>
+            <label class="toggle" for="lightsSwitch">
+              <input type="checkbox" id="lightsSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Lights</span><span class="hint" id="lightsHint">the train's headlights</span></span>
+            </label>
+            <p class="muted" id="driverNote" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer" name="workshop" id="dPower">
+      <summary><h2 class="drawer-title">Power and night</h2><span class="pills drawer-pills" id="sumPower"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="standbyTitle">
+            <h3 id="standbyTitle">Standby and low power</h3>
+            <label class="speed" for="trainStandby">
+              <span>Standby: the train sleeps after <output id="trainStandbyOut" for="trainStandby">5 min</output> idle</span>
+              <input type="range" id="trainStandby" min="0" max="30" step="1" value="5">
+            </label>
+            <label class="speed" for="lowPower">
+              <span>Low power: the train enters low power after <output id="lowPowerOut" for="lowPower">3 min</output> idle</span>
+              <input type="range" id="lowPower" min="0" max="30" step="1" value="3">
+            </label>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="lowLightsTitle">
+            <h3 id="lowLightsTitle">What low power switches off</h3>
+            <label class="toggle" for="lowPowerHeadlights">
+              <input type="checkbox" id="lowPowerHeadlights" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Headlights off</span><span class="hint" id="lowPowerHeadlightsHint">Checking…</span></span>
+            </label>
+            <label class="toggle" for="lowPowerStatusLight">
+              <input type="checkbox" id="lowPowerStatusLight" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Status light off</span><span class="hint" id="lowPowerStatusLightHint">Checking…</span></span>
+            </label>
+            <p class="muted" id="lowPowerNote" role="status"></p>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="sleepTitle">
+            <h3 id="sleepTitle">Sleep mode</h3>
+            <div class="pills" id="sleepPills"><span class="pill">Checking…</span></div>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">Between these times the station sleeps, while the Pi itself stays on and these pages still
+                work. The train's hub is let go and the Bluetooth radio switched off (unless the train is kept connected,
+                below), the board says "Sleep mode" and when the station wakes, the signal and the flag rest, Santa's
+                speakers are turned down, and there are no surprises and no calls to Claude. The children's pages say the
+                North Pole is asleep. A letter on its way finishes first.</p>
+            </details>
+            <label class="toggle" for="sleepSwitch">
+              <input type="checkbox" id="sleepSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Sleep mode</span><span class="hint" id="sleepSwitchHint">Checking…</span></span>
+            </label>
+            <div class="hours" role="group" aria-label="Sleep mode's hours">
+              <label>From <input type="time" id="sleepFrom" value="21:00" required></label>
+              <label>To <input type="time" id="sleepTo" value="07:00" required></label>
+            </div>
+            <label class="toggle" for="keepTrainSwitch">
+              <input type="checkbox" id="keepTrainSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Keep the train connected</span><span class="hint" id="keepTrainHint">Checking…</span></span>
+            </label>
+            <p class="muted" id="sleepNote" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer" name="workshop" id="dFun">
+      <summary><h2 class="drawer-title">Family fun</h2><span class="pills drawer-pills" id="sumFun"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="quizTitle">
+            <h3 id="quizTitle">Quiz</h3>
+            <div class="pills" id="quizPills"><span class="pill">Checking…</span></div>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">Santa's quiz, for the whole family as one team: Christmas and winter, the sound round (name
+                the carol) and "Who am I?", each with a harder bonus question. Santa asks, the music box plays while you
+                talk it over, then say your answer out loud after the bells, while the mailbox flag is up. Every right
+                answer wins a snowflake. Start it here, or say "Hello Santa, let's do a quiz". The buttons below put Santa
+                right when he mishears.</p>
+            </details>
+            <div id="quizStatus" class="muted"></div>
+            <div class="quiz-now" id="quizNow" hidden>
+              <div class="when" id="quizWhere"></div>
+              <div class="q" id="quizQuestion"></div>
+              <div class="a" id="quizHeard"></div>
+              <div class="when" id="quizLast"></div>
+              <div class="actions">
+                <button class="btn secondary" data-quiz="Right">Right after all</button>
+                <button class="btn secondary" data-quiz="Again">Say it again</button>
+                <button class="btn secondary" data-quiz="Skip">Skip</button>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn go" id="quizStart">Start a quiz</button>
+              <button class="btn secondary" id="quizEnd" hidden>End quiz</button>
+            </div>
+            <p class="muted" id="quizNote" role="status"></p>
+            <details class="asked" id="quizNext">
+              <summary>The next quiz (<span id="quizNextCount">0</span> questions)</summary>
+              <p class="muted" id="quizNextAbout"></p>
+              <div id="quizNextList"></div>
+              <div class="actions">
+                <button class="btn secondary" id="quizRewrite">Write a new quiz</button>
+              </div>
+            </details>
+            <details class="asked" id="quizPlayed">
+              <summary>Quizzes played (<span id="quizPlayedCount">0</span>)</summary>
+              <p class="muted" id="quizPlayedKeep"></p>
+              <div id="quizPlayedList"></div>
+            </details>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="surprisesTitle">
+            <h3 id="surprisesTitle">Idle surprises</h3>
+            <div class="pills" id="surprisesPills"><span class="pill">Checking…</span></div>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">While nothing else is happening, between the hours below: a line on the station board every
+                few minutes, and about every half hour something on Santa's speakers too, such as a carol, a joke, the
+                weather or the train out for a spin, with a carol or Christmas song in between. A letter always comes
+                first.</p>
+            </details>
+            <div id="surprisesStatus" class="muted"></div>
+            <label class="toggle" for="surprisesSwitch">
+              <input type="checkbox" id="surprisesSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Idle surprises</span><span class="hint" id="surprisesSwitchHint">Checking…</span></span>
+            </label>
+            <div class="hours" role="group" aria-label="The idle surprises' hours">
+              <label>From <input type="time" id="surprisesFrom" value="08:00" required></label>
+              <label>To <input type="time" id="surprisesTo" value="20:00" required></label>
+            </div>
+            <p class="muted" id="hoursNote" role="status"></p>
+            <label class="speed" for="idleVolume">
+              <span>Volume for the idle surprises: <output id="idleVolumeOut" for="idleVolume">–</output></span>
+              <input type="range" id="idleVolume" min="0" max="100" step="5" value="50">
+            </label>
+            <form class="town" id="homeForm">
+              <label for="homeTown">Home town for Santa's weather report</label>
+              <div class="row">
+                <input type="text" id="homeTown" maxlength="80" autocomplete="off" placeholder="Your town" enterkeyhint="done">
+                <button class="btn secondary" type="submit" id="homeSave">Save</button>
+              </div>
+              <p class="muted" id="homeNote" role="status"></p>
+            </form>
+            <div class="actions">
+              <select class="filter" id="surpriseKind" aria-label="Which surprise to try">
+                <option value="">Any surprise</option>
+                <option value="Music">A carol</option>
+                <option value="Trivia">A joke, fact or riddle</option>
+                <option value="Weather">The weather report</option>
+                <option value="Countdown">The countdown</option>
+                <option value="Rudolph">Rudolph flying over</option>
+                <option value="Workshop">The elves' workshop</option>
+                <option value="Wave">The mailbox waving</option>
+                <option value="WishPrompt">A nudge to send today's wish</option>
+                <option value="Cipher" data-cipher hidden>An Elf Cipher nudge</option>
+                <option value="Spin">The train out for a spin</option>
+                <option value="Board">Just a line on the board</option>
+              </select>
+              <button class="btn secondary" id="surpriseTry">Try one now</button>
+            </div>
+            <p class="muted" id="surpriseNote" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer" name="workshop" id="dVoice">
+      <summary><h2 class="drawer-title">Santa's voice and ears</h2><span class="pills drawer-pills" id="sumVoice"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="speakersTitle">
+            <h3 id="speakersTitle">Speakers</h3>
+            <div id="speakerStatus" class="muted">Checking…</div>
+            <label class="toggle" for="speakerSwitch">
+              <input type="checkbox" id="speakerSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Speakers</span><span class="hint" id="speakerSwitchHint">Checking…</span></span>
+            </label>
+            <label class="speed" for="speakerVolume">
+              <span>Volume for letters, the train and tests: <output id="speakerVolumeOut" for="speakerVolume">–</output></span>
+              <input type="range" id="speakerVolume" min="0" max="100" step="5" value="50" disabled>
+            </label>
+            <textarea class="voice-text" id="voiceText" rows="2" maxlength="300"
+              placeholder="Ho ho ho! This is Santa, checking the speaker at the North Pole. Can you hear me?"
+              aria-label="What Santa says in the test. Leave it empty for his usual line."></textarea>
+            <div class="actions">
+              <button class="btn secondary" id="voiceTest">Test Santa's voice</button>
+            </div>
+            <p class="muted" id="voiceNote" role="status"></p>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="micTitle">
+            <h3 id="micTitle">Microphone</h3>
+            <div class="pills" id="micPills"><span class="pill">Checking…</span></div>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">Ask Santa: say "Hello Santa" at the station, between the hours below, and ask him anything
+                about Christmas. The flag goes up while he listens, and he keeps listening a few seconds after each answer.
+                The sound stays on the Pi: only the words go to Claude. Talk to Santa starts a chat from here, whatever the
+                switch and the hours.</p>
+            </details>
+            <div id="micStatus" class="muted"></div>
+            <label class="toggle" for="micSwitch">
+              <input type="checkbox" id="micSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Microphone</span><span class="hint" id="micSwitchHint">Checking…</span></span>
+            </label>
+            <div class="hours" role="group" aria-label="The microphone's hours">
+              <label>From <input type="time" id="micFrom" value="08:00" required></label>
+              <label>To <input type="time" id="micTo" value="20:00" required></label>
+            </div>
+            <p class="muted" id="micHoursNote" role="status"></p>
+            <div class="actions">
+              <button class="btn go" id="talkToSanta">Talk to Santa</button>
+              <button class="btn secondary" id="endChat" hidden>End chat</button>
+            </div>
+            <p class="muted" id="talkNote" role="status"></p>
+            <details class="asked" id="asked">
+              <summary>Questions and Santa's answers (<span id="askedCount">0</span>)</summary>
+              <p class="muted" id="askedKeep"></p>
+              <div id="askedList"></div>
+            </details>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer" name="workshop" id="dHouse">
+      <summary><h2 class="drawer-title">House lights</h2><span class="pills drawer-pills" id="sumHouse"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="houseTitle">
+            <h3 id="houseTitle">The house joins in</h3>
+            <div class="pills" id="housePills"><span class="pill">Checking…</span></div>
+            <details class="how"><summary>How it works</summary>
+              <p class="muted">The lamps and plugs allowed below, on the IKEA hub, play along while the station is awake.
+                On a letter's run, an Elf Cipher card's or a test run (not spins, quiz laps or Reset train), each does its
+                part below from the start at the mailbox, as the letter loads and the greeting plays: colour lamps go green,
+                then red at the North Pole and green again on the way back. A minute after
+                the train is home, everything goes back to how it was. While Santa speaks, the lamps that are on dim to a
+                warm 40%, keeping a run's colours. In Ask Santa he can switch them on or off and give the lamps Christmas
+                colours, which last until "back to normal" or half an hour. Sleep mode, or this switch off, puts them back
+                straight away.</p>
+            </details>
+            <label class="toggle" for="houseSwitch">
+              <input type="checkbox" id="houseSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">House joins in</span><span class="hint" id="houseSwitchHint">Checking…</span></span>
+            </label>
+            <label class="toggle" for="houseDimSwitch">
+              <input type="checkbox" id="houseDimSwitch" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">Dim while Santa speaks</span><span class="hint" id="houseDimHint">Checking…</span></span>
+            </label>
+            <div class="actions">
+              <button class="btn secondary" id="houseTry" disabled>Try the run's lights</button>
+            </div>
+            <p class="muted" id="houseNote" role="status"></p>
+          </section>
+        </div>
+        <div class="part wide">
+          <section class="sub" aria-labelledby="houseDevicesTitle">
+            <h3 id="houseDevicesTitle">Lamps and plugs</h3>
+            <p class="muted">Allowed ones play along; the rest are never touched. Blink finds which is which.</p>
+            <div class="house-list" id="houseList"><p class="muted">Checking…</p></div>
+            <p class="muted" id="houseListNote" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer" name="workshop" id="dCosts">
+      <summary><h2 class="drawer-title">Costs</h2><span class="pills drawer-pills" id="sumCosts"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="claudeTitle">
+            <h3 id="claudeTitle">Claude: Santa's brain</h3>
+            <div id="claudeStatus" class="muted">Checking…</div>
+            <div class="stat" id="claudeSpend">$0.0000</div>
+            <div class="muted">spent so far, from <span id="claudeTokens">0 tokens</span></div>
+            <div id="claudeDetail"></div>
+            <p class="muted small">Counted on the Pi from each reply's tokens, at list prices. The Claude Console shows
+              what's billed to the key's workspace.</p>
+          </section>
+        </div>
+        <div class="part" id="scenarioPanel" hidden>
+          <section class="sub" aria-labelledby="scenarioTitle">
+            <h3 id="scenarioTitle">Scenario: Santa's cloud voice</h3>
+            <div id="scenarioStatus" class="muted"></div>
+            <div class="stat" id="scenarioSpend">0 CU</div>
+            <div class="muted">spent so far, on <span id="scenarioCalls">0 calls</span></div>
+            <div id="scenarioDetail"></div>
+            <p class="muted small">Counted on the Pi from what Scenario charged for each line, in Creative Units (CU).
+              Scenario's own usage page shows the credits left.</p>
+          </section>
+        </div>
+      </div>
+    </details>
+
+    <details class="drawer danger" name="workshop" id="dPi">
+      <summary><h2 class="drawer-title">The Pi</h2><span class="pills drawer-pills" id="sumPi"></span></summary>
+      <div class="drawer-body">
+        <div class="part">
+          <section class="sub" aria-labelledby="piTitle">
+            <h3 id="piTitle">Health</h3>
+            <div id="piStatus" class="muted">Checking…</div>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="tagsTitle">
+            <h3 id="tagsTitle">The family in the logs</h3>
+            <p class="muted">The Pi's logs never name anyone, or keep their words or card codes. Each of the family goes
+              by a tag there instead, the same every day:</p>
+            <ul class="pills tag-list" id="childTags"></ul>
+          </section>
+        </div>
+        <div class="part">
+          <section class="sub" aria-labelledby="powerTitle">
+            <h3 id="powerTitle">Reboot or shut down</h3>
+            <p class="muted">For the whole Pi: the train, Santa's voice and these pages all stop while it's down. The
+              train brakes and lets go of the hub first.</p>
+            <div class="actions">
+              <button class="btn danger" data-power="Reboot">Reboot</button>
+              <button class="btn danger" data-power="Shutdown">Shut down</button>
+            </div>
+            <p class="muted" id="powerNote" role="status"></p>
+          </section>
+        </div>
+      </div>
+    </details>
+  </main>
+
+<script src="/js/train-panel.js?v=15"></script>
+<script src="/js/elves-nav.js?v=1"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  async function api(path, options) {
+    const res = await fetch('/api/elves' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    if (res.status === 401) { showLogin(); throw new Error('login'); }
+    return res;
+  }
+
+  function showLogin() { $('login').hidden = false; $('app').hidden = true; $('pin').focus(); }
+
+  $('loginForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pin = $('pin').value.trim();
+    if (!pin) { $('loginError').textContent = 'Enter the PIN first'; return; }
+    const res = await fetch('/api/elves/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+    if (res.ok) { $('login').hidden = true; $('pin').value = ''; $('loginError').textContent = ''; refresh(); }
+    else $('loginError').textContent = res.status === 429 ? 'Too many tries. Wait 5 minutes.' : 'Wrong PIN';
+  });
+  $('pin').addEventListener('input', () => { $('loginError').textContent = ''; });
+
+  async function refresh() {
+    api('/pi').then(r => r.json()).then(renderPi).catch(e => { if (e.message !== 'login') console.error(e); });
+    // The house hub can take a moment, so the rest never waits for it.
+    api('/house').then(r => r.json()).then(renderHouse).catch(e => { if (e.message !== 'login') console.error(e); });
+    try {
+      const [summary, wishes, train, speaker, surprises, sleepMode, ask, quiz] = await Promise.all([
+        api('/summary').then(r => r.json()),
+        api('/wishes').then(r => r.json()),
+        api('/train').then(r => r.json()),
+        api('/speaker').then(r => r.json()),
+        api('/surprises').then(r => r.json()),
+        api('/sleep').then(r => r.json()),
+        api('/ask-santa').then(r => r.json()),
+        api('/quiz').then(r => r.json()),
+      ]);
+      $('app').hidden = false;
+      renderSummary(summary);
+      panel.render(train);
+      showTrainSettings(train);
+      renderSpeaker(speaker);
+      renderAsk(ask);
+      renderQuiz(quiz);
+      renderSurprises(surprises);
+      renderSleep(sleepMode);
+      lastWishes = wishes;
+      renderAlerts();
+    } catch (e) { if (e.message !== 'login') console.error(e); }
+  }
+
+  function renderSummary(s) {
+    renderClaude(s.claude);
+    renderScenario(s.scenario);
+    renderTags(s.children);
+    glance.summary = s;
+    renderGlance();
+  }
+
+  // The Pi's drawer: each of the family's tag beside their name, to read the logs by.
+  function renderTags(children) {
+    $('childTags').innerHTML = children.length
+      ? children.map(c => `<li class="pill">${esc(c.name)} <span class="tag">${esc(c.tag)}</span></li>`).join('')
+      : '<li class="muted">No one in the family yet</li>';
+  }
+
+  // Claude: whether HQ has a key, and what the letters have cost so far, in dollars and tokens.
+  const money = v => '$' + (v < 10 ? Number(v).toFixed(4) : Number(v).toFixed(2));
+  const count = n => Number(n).toLocaleString();
+  const letters = n => `${count(n)} letter${n === 1 ? '' : 's'}`;
+  function renderClaude(c) {
+    const pills = [];
+    if (c.mode === 'Offline') pills.push('<span class="pill warn">Offline Santa only</span>');
+    else pills.push(c.keySet ? '<span class="pill ok">Key set</span>' : '<span class="pill bad">No key</span>');
+    pills.push(`<span class="pill">${esc(c.model)}</span>`);
+    const lines = [];
+    if (c.mode !== 'Offline' && !c.keySet)
+      lines.push('<span class="problem">No Claude key in /etc/northpole/hq.env, so every letter gets the offline Santa.</span>');
+    else if (c.mode !== 'Offline' && c.latestBrain === 'offline')
+      lines.push('<span class="problem">The latest letter fell back to the offline Santa. HQ\'s log says why.</span>');
+    $('claudeStatus').innerHTML = `<div class="pills">${pills.join('')}</div>` +
+      lines.map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+
+    const total = c.inputTokens + c.outputTokens + c.cacheReadTokens + c.cacheWriteTokens;
+    $('claudeSpend').textContent = money(c.spendUsd);
+    $('claudeTokens').textContent = `${count(total)} tokens`;
+    const cache = c.cacheReadTokens + c.cacheWriteTokens;
+    $('claudeDetail').innerHTML = [
+      `${count(c.inputTokens)} in · ${count(c.outputTokens)} out` +
+        (cache ? ` · ${count(c.cacheReadTokens)} read from the cache, ${count(c.cacheWriteTokens)} written to it` : ''),
+      `${letters(c.letters)} read by Claude · ${letters(c.offlineLetters)} by the offline Santa`,
+      ...(c.greetings ? [`${count(c.greetings)} mailbox greeting${c.greetings === 1 ? '' : 's'} written by Claude, ${money(c.greetingsSpendUsd)}`] : []),
+      ...(c.cipherDrafts ? [`${count(c.cipherDrafts)} Elf Cipher card draft${c.cipherDrafts === 1 ? '' : 's'}, ${money(c.cipherSpendUsd)}`] : []),
+      ...(c.jokeBatches ? [`${count(c.jokeBatches)} day${c.jokeBatches === 1 ? '' : 's'} of idle-surprise jokes and facts, ${money(c.jokesSpendUsd)}`] : []),
+      ...(c.chatAnswers ? [`${count(c.chatAnswers)} answer${c.chatAnswers === 1 ? '' : 's'} in Ask Santa, ${money(c.chatSpendUsd)}`] : []),
+      ...(c.quizCalls ? [`${count(c.quizCalls)} quiz call${c.quizCalls === 1 ? '' : 's'} (writing quizzes and judging answers), ${money(c.quizSpendUsd)}`] : []),
+      `Today: ${money(c.today.spendUsd)} for ${letters(c.today.letters)}, ${count(c.today.tokens)} tokens`,
+    ].map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+  }
+
+  // Scenario, Santa's cloud voice: whether it's his voice now and has its key, and what his lines from the cloud have
+  // cost, in the Creative Units Scenario charged. Hidden on a Pi that has never had a cloud voice.
+  const cu = v => `${Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })} CU`;
+  const plural = (n, what) => `${count(n)} ${what}${n === 1 ? '' : 's'}`;
+  function renderScenario(sc) {
+    $('scenarioPanel').hidden = !sc || (!sc.inUse && !sc.keySet && !sc.calls);
+    if ($('scenarioPanel').hidden) return;
+    const pills = [
+      sc.inUse ? `<span class="pill ok">Santa's voice: ${esc(sc.name)}</span>` : '<span class="pill">Not in use: Piper speaks</span>',
+      sc.keySet ? '<span class="pill ok">Key set</span>' : '<span class="pill bad">No key</span>',
+      `<span class="pill">${esc(sc.model)}</span>`,
+    ];
+    const notes = [];
+    if (sc.inUse && !sc.keySet)
+      notes.push('<span class="problem">No Scenario key in /etc/northpole/hq.env, so Piper speaks every line.</span>');
+    else if (sc.last && !sc.last.ok)
+      notes.push(`<span class="problem">The last line fell back to Piper: ${esc(sc.last.problem)}</span>`);
+    $('scenarioStatus').innerHTML = `<div class="pills">${pills.join('')}</div>` +
+      notes.map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+    $('scenarioSpend').textContent = cu(sc.cu);
+    $('scenarioCalls').textContent = plural(sc.calls, 'call');
+    $('scenarioDetail').innerHTML = [
+      `${plural(sc.letters, 'letter')} and ${plural(sc.tests, 'speaker test')} spoken from the cloud` +
+        (sc.pipers ? ` · ${count(sc.pipers)} by Piper when it failed` : ''),
+      ...(sc.averageSeconds != null ? [`About ${sc.averageSeconds} s to make a line`] : []),
+      `Today: ${cu(sc.today.cu)} for ${plural(sc.today.calls, 'call')}`,
+      ...(sc.since ? [`Counting since ${day(sc.since.slice(0, 10))}`] : []),
+    ].map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+  }
+
+  // The workshop at a glance: the tiles at the top, a line each; the pills on each drawer's bar, so that a closed drawer
+  // still says how its part is doing; and the day bar, with sleep mode's, Ask Santa's and the idle surprises' hours
+  // across the day. All drawn again from the latest of everything whenever any of it comes in.
+  const glance = {};
+  const pill = (text, kind) => `<span class="pill${kind ? ' ' + kind : ''}">${esc(text)}</span>`;
+  const drawn = new Map(); // what each bar and tile shows now, so that an unchanged one isn't redrawn
+  function show(id, html, state) {
+    const el = $(id);
+    if (drawn.get(id) !== html) { drawn.set(id, html); el.innerHTML = html; }
+    if (state) el.closest('.tile').dataset.state = state;
+  }
+  const tile = (id, state, text) => show(id, esc(text), state);
+  // A time of day as a share of the day, and an hours' band on the day bar, in two when it runs over midnight.
+  const dayPercent = hhmm => { const [h, m] = String(hhmm).split(':').map(Number); return (h * 60 + m) / 14.4; };
+  const bands = (from, to) => {
+    const a = dayPercent(from), b = dayPercent(to);
+    return (a <= b ? [[a, b - a]] : [[a, 100 - a], [0, b]]).map(([left, width]) => [left.toFixed(2), width.toFixed(2)]);
+  };
+  const trainWhere = { Home: 'At the mailbox', NorthPole: 'At the North Pole', Unknown: 'Somewhere on the line' };
+
+  function renderGlance() {
+    const { train: t, speaker: sp, ask: a, quiz: z, surprises: su, sleep: sl, summary: sm, pi, house: h } = glance;
+
+    // The train: its link, battery and where it is or what it's doing.
+    const s = t?.state;
+    if (t && (!t.mqttConnected || !s || Date.parse(t.now) - Date.parse(s.at) > 30000)) {
+      const why = !t.mqttConnected ? 'MQTT offline' : !s ? 'Signal box not seen yet' : 'Signal box quiet';
+      tile('tileTrain', 'bad', !t.mqttConnected ? 'MQTT offline' : !s ? 'No signal box' : 'Box quiet');
+      show('sumTrain', pill(why, 'bad'));
+    } else if (s) {
+      const sleeping = !!(s.sleeping || t.sleep?.asleep);
+      const battery = s.batteryPercent == null || s.dryRun ? null : `${s.batteryPercent}%`;
+      const low = battery && s.batteryPercent < s.lowBatteryPercent;
+      const link = sleeping && !t.sleep?.keepTrain ? 'Hub let go for the night' : s.hubConnected ? 'Connected'
+        : s.listening ? (s.asleep ? 'Standby: switched off' : 'Listening for the train') : s.asleep ? 'Asleep' : 'Not listening';
+      const doing = s.busy ? (s.resetting ? 'Going back to the mailbox' : s.idleTrip ? 'Out for a spin' : s.testRun ? 'On a test run' : 'On a mail run')
+        : s.speed ? `${s.speed > 0 ? 'Forward' : 'Reverse'} at ${Math.abs(s.speed)}` : trainWhere[s.position];
+      show('sumTrain', [
+        ...(sleeping ? [pill('Sleep mode', 'warn')] : []),
+        ...(s.dryRun ? [pill('Dry run: pretend train', 'warn')] : []),
+        ...(s.driving ? [pill('Driving', 'warn')] : []),
+        pill(link, s.hubConnected ? 'ok' : sleeping ? '' : 'warn'),
+        ...(battery && s.hubConnected ? [pill(`Battery ${battery}`, low ? 'bad' : '')] : []),
+        ...(doing ? [pill(doing, !s.busy && s.position === 'Unknown' ? 'warn' : '')] : []),
+      ].join(''));
+      tile('tileTrain', s.dryRun || s.driving ? 'warn' : s.hubConnected ? (low ? 'bad' : 'ok') : sleeping ? 'off' : 'warn',
+        s.dryRun ? 'Dry run' : s.driving ? 'Driving' : s.busy ? doing
+        : s.hubConnected ? (battery ? `Connected · ${battery}` : 'Connected')
+        : sleeping ? 'Asleep' : s.listening ? (s.asleep ? 'Standby' : 'Listening') : 'Not listening');
+    }
+
+    // Power and night: the standby, low power and sleep mode, and whether the train stays connected through the night.
+    if (t || sl) {
+      const pills = [];
+      const lp = t?.lowPower;
+      if (t?.idleMinutes != null) pills.push(pill(+t.idleMinutes === 0 ? 'No standby' : `Standby after ${t.idleMinutes} min`));
+      if (lp) pills.push(+lp.minutes === 0 ? pill('No low power') : s?.lowPowerSince ? pill('In low power', 'ok')
+        : pill(`Low power after ${lp.minutes} min`));
+      if (sl) {
+        pills.push(!sl.enabled ? pill('Sleep mode off') : sl.asleep ? pill(`Asleep until ${sl.to}`, 'warn')
+          : sl.waiting ? pill(`Going to sleep once ${sl.waiting} ends`, 'warn') : pill(`Sleeps ${sl.from}–${sl.to}`, 'ok'));
+        if (sl.enabled) pills.push(pill(sl.keepTrain ? 'Train kept connected at night' : 'Train let go at night'));
+        tile('tileSleep', !sl.enabled ? 'off' : sl.asleep || sl.waiting ? 'warn' : 'ok',
+          !sl.enabled ? 'Off' : sl.asleep ? `Asleep till ${sl.to}` : sl.waiting ? 'Going to sleep' : `From ${sl.from}`);
+      }
+      show('sumPower', pills.join(''));
+    }
+
+    // Santa's voice and ears: the speakers, the microphone, and today's questions. One tile for both, with the speakers'
+    // word first and the dot of whichever is doing worse.
+    if (sp || a) {
+      const pills = [], parts = [];
+      if (sp) {
+        const v = sp.state;
+        const vol = v.volume != null ? ` · ${v.volume}%` : '';
+        const [state, text, long] = v.off ? ['warn', 'Speakers off', 'Speakers off']
+          : v.card != null && !v.present ? ['bad', 'Unplugged', 'Speakers not plugged in']
+          : v.muted ? ['bad', 'Muted', 'Speakers muted']
+          : v.asleep ? ['off', 'Turned down', 'Speakers turned down for the night']
+          : v.speaking ? ['ok', 'Speaking', 'Santa is speaking']
+          : ['ok', 'On', 'Speakers on' + vol];
+        parts.push([state, text]);
+        pills.push(pill(long, state === 'off' ? '' : state));
+      }
+      if (a) {
+        const e = a.ears;
+        const [state, text, long] = !e || !e.online ? ['bad', 'Ears offline', 'Ears offline']
+          : e.mic === false && !e.keyboard ? ['bad', 'No mic', 'No microphone']
+          : a.chat ? ['ok', 'Chatting', 'Chatting with Santa']
+          : a.listening ? ['ok', 'Listening', 'Listening for "Hello Santa"']
+          : !a.enabled ? ['off', 'Ears off', 'Microphone off']
+          : ['off', 'Not listening', 'Not listening now'];
+        parts.push([state, text]);
+        pills.push(pill(long, state === 'off' ? '' : state), pill(`${a.today.questions} of ${a.today.limit} questions today`));
+      }
+      const rank = { off: 0, ok: 1, warn: 2, bad: 3 };
+      tile('tileVoice', parts.reduce((worst, [state]) => rank[state] > rank[worst] ? state : worst, 'off'),
+        parts.map(([, text]) => text).join(' · '));
+      show('sumVoice', pills.join(''));
+    }
+
+    // Family fun: the quiz, and the idle surprises with when the next is due.
+    if (z || su) {
+      const pills = [];
+      if (z) pills.push(z.playing ? pill(`Quiz on: ${z.playing.snowflakes} of ${z.playing.most} snowflakes`, 'ok')
+        : z.writing ? pill('Writing the next quiz') : z.whyNot ? pill('Quiz not now')
+        : pill(z.next ? `Quiz ready · ${z.next.rounds.flatMap(r => r.questions).length} questions` : 'Quiz ready', 'ok'));
+      if (su) {
+        const [state, text, long] = !su.enabled ? ['off', 'Off', 'Surprises off']
+          : su.asleep ? ['off', 'Sleep mode', 'Surprises asleep']
+          : su.playing ? ['ok', 'Playing now', 'A surprise is playing']
+          : !su.inHours ? ['off', `Quiet till ${su.from}`, `Surprises quiet until ${su.from}`]
+          : su.speakersOff ? ['warn', 'Board only', 'Surprises on the board only']
+          : ['ok', su.nextSpeak ? `Next ${clockText(su.nextSpeak)}` : 'On', `Surprises on till ${su.to}`];
+        tile('tileSurprises', state, text);
+        pills.push(pill(long, state === 'off' ? '' : state));
+        if (state === 'ok' && su.nextSpeak && !su.playing) pills.push(pill(`Next about ${clockText(su.nextSpeak)}`));
+      }
+      show('sumFun', pills.join(''));
+    }
+
+    // House lights: whether the hub answers and the house joins in, how many lamps and plugs are allowed, and what
+    // they're doing now. No tile: its bar says it all.
+    if (h) show('sumHouse', houseStatus(h).map(([text, kind]) => pill(text, kind)).join(''));
+
+    // Costs: today's and the whole spend, Claude's in dollars and Scenario's in Creative Units.
+    if (sm) {
+      const c = sm.claude, sc = sm.scenario;
+      const cloud = !$('scenarioPanel').hidden;
+      const noKey = c.mode !== 'Offline' && !c.keySet;
+      show('sumCosts', [
+        ...(noKey ? [pill('No Claude key', 'bad')] : c.mode === 'Offline' ? [pill('Offline Santa only', 'warn')] : []),
+        pill(`${money(c.today.spendUsd)} today`), pill(`${money(c.spendUsd)} so far`),
+        ...(cloud ? [pill(`${cu(sc.today.cu)} today`), pill(`${cu(sc.cu)} so far`)] : []),
+      ].join(''));
+      tile('tileCosts', noKey ? 'bad' : 'off', money(c.today.spendUsd) + (cloud ? ` · ${cu(sc.today.cu)}` : ''));
+    }
+
+    // The Pi: how long it has been up, its temperature, and any throttling going on now. Its tile has the uptime and the
+    // temperature to the degree, red while it's throttled.
+    if (pi) {
+      const heat = pi.tempC == null ? 'ok' : pi.tempC >= 80 ? 'bad' : pi.tempC >= 70 ? 'warn' : 'ok';
+      const throttled = pi.throttled != null && pi.now.length > 0;
+      show('sumPi', ['<span class="pill ok">Up <span id="piUpShort"></span></span>',
+        ...(pi.tempC != null ? [pill(`${pi.tempC.toFixed(1)} °C`, heat)] : []),
+        ...(throttled ? pi.now.map(f => pill(`${f} now`, 'bad')) : [])].join(''));
+      show('tilePi', `Up <span id="piUpTile"></span>${pi.tempC != null ? ` · ${Math.round(pi.tempC)} °C` : ''}`,
+        throttled ? 'bad' : heat);
+      tickPi();
+    }
+
+    // The day bar: a lane each for sleep mode, Ask Santa and the idle surprises, and a red line for now on the Pi's clock.
+    const lanes = [['Sleep', 'dPower', sl, 'sleep'], ['Ask Santa', 'dVoice', a, 'ears'], ['Surprises', 'dFun', su, 'fun']].filter(l => l[2]);
+    if (lanes.length) {
+      show('dayBar', lanes.map(([name, drawer, v, kind]) =>
+        `<button type="button" class="lane-name" data-open="${drawer}">${name}</button>` +
+        `<span class="track" aria-hidden="true">${v.enabled ? bands(v.from, v.to).map(([left, width]) =>
+          `<span class="band ${kind}" style="left:${left}%;width:${width}%"></span>`).join('') : ''}<i class="now"></i></span>` +
+        `<span class="lane-hours">${v.enabled ? `${esc(v.from)}–${esc(v.to)}` : 'Off'}</span>`).join('') +
+        '<span></span><span class="day-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span>' +
+        '<span>24</span></span><span></span>');
+      const now = new Date(t?.now ?? Date.now());
+      $('dayBar').style.setProperty('--now', `${((now.getHours() * 60 + now.getMinutes()) / 14.4).toFixed(2)}%`);
+    }
+  }
+
+  // The drawers: all closed when the workshop opens, and one open at a time, since they share a name and opening one
+  // closes the others. A tile, or a name on the day bar, opens its drawer and scrolls to it, just below the tiles, which
+  // stay at the top. A drawer opened by its own bar scrolls there too when the one closing above it moved it out of view.
+  try { localStorage.removeItem('workshop.open'); } catch { } // which drawers were open, as the workshop kept it before
+  const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  document.querySelectorAll('details.drawer').forEach(d => d.addEventListener('toggle', () => {
+    if (d.open && d.getBoundingClientRect().top < $('tiles').offsetHeight) d.scrollIntoView({ block: 'start', behavior: motion() });
+  }));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-open]');
+    if (!b) return;
+    const d = $(b.dataset.open);
+    d.open = true;
+    d.scrollIntoView({ block: 'start', behavior: motion() });
+    d.querySelector('summary').focus({ preventScroll: true });
+  });
+  new ResizeObserver(() => document.documentElement.style.setProperty('--tiles-h', `${$('tiles').offsetHeight}px`)).observe($('tiles'));
+
+  // The mail train panel (shared with the train driver's page) and the timer for how long the speakers are plugged in.
+  const panel = NorthPole.trainPanel({
+    root: $('trainPanel'),
+    api,
+    onCommand: () => refreshLive(),
+    onError: err => { if (err.message !== 'login') console.error(err); },
+  });
+  const speakerClock = NorthPole.clock();
+
+  // The standby slider: minutes with nothing happening before the train sleeps. 0 never.
+  const minutesText = m => +m === 0 ? 'never' : `${m} min`;
+  function standbySlider(id, path) {
+    const slider = $(id), out = $(id + 'Out');
+    slider.addEventListener('input', () => { out.textContent = minutesText(slider.value); });
+    slider.addEventListener('change', async () => {
+      try { await api(`${path}?minutes=${slider.value}`, { method: 'POST' }); refreshLive(); }
+      catch (err) { if (err.message !== 'login') console.error(err); }
+    });
+    return minutes => {
+      if (minutes == null) return;
+      if (document.activeElement !== slider) slider.value = minutes;
+      out.textContent = minutesText(slider.value);
+    };
+  }
+  const showTrainStandby = standbySlider('trainStandby', '/train/standby');
+
+  // Low power: minutes standing idle before the headlights and the hub's status light go off (0 never), the two switches
+  // for what goes off, and a line saying when it starts, or since when it's on.
+  const showLowPowerDial = standbySlider('lowPower', '/train/low-power');
+  const lowPowerSwitches = {
+    lowPowerHeadlights: { key: 'headlights', on: 'On: they go off in low power and at night, saving about 25 mA. Some power banks then switch themselves off',
+      off: 'Off: they stay on at 30%, which keeps a power bank awake' },
+    lowPowerStatusLight: { key: 'statusLight', on: 'On: the light on the hub goes off in low power and at night, saving about 3 mA', off: 'Off: it stays white' },
+  };
+  const lowPowerHeld = {};
+  for (const [id, sw] of Object.entries(lowPowerSwitches)) {
+    $(id).addEventListener('change', async e => {
+      const on = e.target.checked;
+      lowPowerHeld[id] = performance.now() + 4000; // the next poll may still have the old value
+      $(id + 'Hint').textContent = on ? sw.on : sw.off;
+      try { await api(`/train/low-power?${sw.key}=${on}`, { method: 'POST' }); refreshLive(); }
+      catch (err) { e.target.checked = !on; lowPowerHeld[id] = 0; if (err.message !== 'login') console.error(err); }
+    });
+  }
+  const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function showLowPower(t) {
+    const lp = t.lowPower;
+    if (!lp) return;
+    showLowPowerDial(lp.minutes);
+    for (const [id, sw] of Object.entries(lowPowerSwitches)) {
+      const input = $(id);
+      input.disabled = false;
+      if (performance.now() > (lowPowerHeld[id] ?? 0)) input.checked = !!lp[sw.key];
+      $(id + 'Hint').textContent = input.checked ? sw.on : sw.off;
+    }
+    const s = t.state;
+    const now = Date.parse(t.now);
+    const off = [s?.lights === 0 ? 'the headlights' : null, s?.statusLight === false ? 'the status light' : null].filter(Boolean);
+    const offText = off.length ? `${off.join(' and ')} ${off.length > 1 || off[0] === 'the headlights' ? 'are' : 'is'} off` : null;
+    $('lowPowerNote').textContent =
+      +lp.minutes === 0 ? 'Low power is off: the lights stay on while the train waits.'
+      : !lp.headlights && !lp.statusLight ? 'Low power has nothing to switch off: switch on at least one of the two.'
+      : !s?.hubConnected ? 'Low power starts once the train is connected and standing.'
+      : s.sleeping ? (offText ? `Sleep mode: ${offText} for the night.` : 'Sleep mode: the lights stay on through the night.')
+      : s.lowPowerSince ? `In low power since ${new Date(s.lowPowerSince).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` +
+        (offText ? `: ${offText}.` : '.') +
+        ' The first thing that happens puts them back.'
+      : s.lowPowerAt ? `Low power in ${mmss(Date.parse(s.lowPowerAt) - now)} if nothing happens.`
+      : s.driving ? 'Not while driving: the driver\'s lights switch decides.'
+      : s.busy || s.speed ? 'Not while the train moves: the count starts once it stands still.'
+      : '';
+  }
+
+  // The run speed dial: the speed letters and test runs go at, up to the signal box's cap.
+  const runSlider = $('runSpeed');
+  runSlider.addEventListener('input', () => { $('runSpeedOut').textContent = runSlider.value; });
+  runSlider.addEventListener('change', async () => {
+    try { await api(`/train/speed?value=${runSlider.value}`, { method: 'POST' }); refreshLive(); }
+    catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+  // The reset dial: the speed Reset train, and the fetch before a letter, go back to the mailbox at.
+  const resetSlider = $('resetSpeed');
+  resetSlider.addEventListener('input', () => { $('resetSpeedOut').textContent = resetSlider.value; });
+  resetSlider.addEventListener('change', async () => {
+    try { await api(`/train/reset-speed?value=${resetSlider.value}`, { method: 'POST' }); refreshLive(); }
+    catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+  let lastTrain = null;
+  function showTrainSettings(t) {
+    lastTrain = t;
+    glance.train = t;
+    renderGlance();
+    showTrainStandby(t.idleMinutes);
+    showLowPower(t);
+    if (t.state?.maxSpeed) { runSlider.max = t.state.maxSpeed; resetSlider.max = t.state.maxSpeed; }
+    if (t.runSpeed != null && document.activeElement !== runSlider) runSlider.value = t.runSpeed;
+    $('runSpeedOut').textContent = runSlider.value;
+    if (t.resetSpeed != null && document.activeElement !== resetSlider) resetSlider.value = Math.min(t.resetSpeed, +resetSlider.max);
+    $('resetSpeedOut').textContent = resetSlider.value;
+    $('resetTrain').disabled = !t.mqttConnected || !t.state;
+  }
+
+  // Reset train, after a yes: the run and reset speeds both go back to 50, everything stops, and the train goes
+  // forward to the mailbox at that reset speed. If the Pi knows the train is at the mailbox already, it asks before
+  // sending it round.
+  const resetSpeeds = 50; // HQ's DefaultRunSpeed and DefaultResetSpeed
+  $('resetTrain').addEventListener('click', async () => {
+    const home = lastTrain?.state?.position === 'Home' && !lastTrain.state.busy;
+    const ask = home
+      ? 'The Pi thinks the train is at the mailbox already. Send it round the loop and back anyway, at speed ' +
+        `${resetSpeeds}? The run and reset speeds both go back to ${resetSpeeds}.`
+      : `Reset the train? It stops whatever it is doing and goes forward to the mailbox at speed ${resetSpeeds}. ` +
+        `The run and reset speeds both go back to ${resetSpeeds}.`;
+    if (!confirm(ask)) return;
+    try {
+      await api('/train/Reset' + (home ? '?force=true' : ''), { method: 'POST' });
+      $('resetNote').textContent = home ? 'Sent round anyway.' : 'On its way back to the mailbox.';
+      setTimeout(refreshLive, 700);
+    }
+    catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // Idle surprises: on or off, when the next ones are due, and Try one now.
+  const clockText = d => new Date(d).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  function renderSurprises(s) {
+    glance.surprises = s;
+    renderGlance();
+    const t = $('surprisesSwitch');
+    t.disabled = false;
+    t.checked = s.enabled;
+    $('surprisesSwitchHint').textContent = s.enabled ? `On, from ${s.from} to ${s.to}` : 'Off';
+    const pills = [s.enabled ? '<span class="pill ok">On</span>' : '<span class="pill">Off</span>'];
+    if (s.asleep) pills.push('<span class="pill warn">Sleep mode</span>');
+    else if (s.enabled && !s.inHours) pills.push(`<span class="pill">Quiet until ${esc(s.from)}</span>`);
+    if (s.playing) pills.push('<span class="pill">Playing now</span>');
+    $('surprisesPills').innerHTML = pills.join('');
+    const lines = [s.weather === false ? 'The weather report is switched off in the settings.'
+      : s.weatherHome ? `The weather report covers the North Pole and ${esc(s.weatherHome)}${s.homeFromSettings ? ' (from the settings file)' : ''}.`
+      : 'The weather report covers the North Pole. Add your town below for home\'s weather too.'];
+    if (s.enabled && s.speakersOff) lines.push('Santa\'s speakers are switched off, so only the board\'s lines for now.');
+    else if (s.enabled && s.inHours && !s.asleep && s.nextSpeak) lines.push(`Next on the speakers about ${clockText(s.nextSpeak)}` +
+      (s.nextSong ? `, a song before it about ${clockText(s.nextSong)}` : '') + `, next board line about ${clockText(s.nextBoard)}.`);
+    if (s.last) lines.push(`Last: ${esc(s.last.what)} at ${clockText(s.last.at)}.`);
+    $('surprisesStatus').innerHTML = lines.map((l, i) => `<div class="muted"${i ? ' style="margin-top:6px"' : ''}>${l}</div>`).join('');
+    showTime('surprisesFrom', s.from);
+    showTime('surprisesTo', s.to);
+    idleVolume = s.volume;
+    showIdleVolume();
+    const town = $('homeTown');
+    if (document.activeElement !== town && !town.dataset.typing) town.value = s.homeTown || '';
+  }
+
+  // A time field shows the Pi's value, unless an elf is changing it.
+  function showTime(id, value) {
+    const input = $(id);
+    if (value && document.activeElement !== input) input.value = value;
+  }
+
+  // The idle surprises' volume: their own, or the main volume until one is set.
+  let idleVolume = null, mainVolume = null;
+  function showIdleVolume() {
+    const slider = $('idleVolume');
+    if (document.activeElement === slider) return;
+    const level = idleVolume ?? mainVolume;
+    if (level != null) slider.value = level;
+    $('idleVolumeOut').textContent = idleVolume != null ? idleVolume + '%' : level != null ? `${level}%, the same as letters` : '–';
+  }
+  $('idleVolume').addEventListener('input', e => { $('idleVolumeOut').textContent = e.target.value + '%'; });
+  $('idleVolume').addEventListener('change', async e => {
+    try {
+      await api('/speaker/idle-volume?percent=' + e.target.value, { method: 'POST' });
+      idleVolume = +e.target.value;
+      $('surpriseNote').textContent = 'Set: the next surprise plays at ' + e.target.value + '%. Try one now to hear it.';
+      refreshLive();
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // The idle surprises' hours: saved as soon as either time is changed.
+  async function saveHours(path, fromId, toId, noteId, render) {
+    const from = $(fromId).value, to = $(toId).value;
+    if (!from || !to) return;
+    try {
+      const res = await api(`${path}?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      $(noteId).textContent = res.ok ? `Saved: from ${from} to ${to}.` : data.error || "Couldn't save the times.";
+      if (res.ok) render(data);
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  }
+  ['surprisesFrom', 'surprisesTo'].forEach(id =>
+    $(id).addEventListener('change', () => saveHours('/surprises/hours', 'surprisesFrom', 'surprisesTo', 'hoursNote', renderSurprises)));
+
+  // Home's town for the weather report: Open-Meteo finds it; empty goes back to the settings file's home, if any.
+  $('homeTown').addEventListener('input', e => { e.target.dataset.typing = '1'; $('homeNote').textContent = ''; });
+  $('homeForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const town = $('homeTown'), b = $('homeSave');
+    b.disabled = true;
+    $('homeNote').textContent = town.value.trim() ? 'Looking it up…' : 'Clearing it…';
+    try {
+      const res = await api('/surprises/home', { method: 'POST', body: JSON.stringify({ town: town.value.trim() }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        delete town.dataset.typing;
+        renderSurprises(data);
+        $('homeNote').textContent = data.weatherHome ? `Saved: ${data.weatherHome}. Try the weather report to hear it.` : 'Cleared.';
+      } else $('homeNote').textContent = data.error || "Couldn't save the town.";
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+    finally { b.disabled = false; }
+  });
+
+  // Sleep mode, under Power and night: on or off, and its hours.
+  function renderSleep(v) {
+    glance.sleep = v;
+    renderGlance();
+    const t = $('sleepSwitch');
+    t.disabled = false;
+    t.checked = v.enabled;
+    $('sleepSwitchHint').textContent = v.enabled ? `On, from ${v.from} to ${v.to}` : 'Off';
+    const pills = !v.enabled ? ['<span class="pill">Off</span>']
+      : v.asleep ? [`<span class="pill warn">Asleep until ${esc(v.to)}</span>`]
+      : v.waiting ? [`<span class="pill warn">Going to sleep once ${esc(v.waiting)} ends</span>`]
+      : [`<span class="pill ok">On: sleeps from ${esc(v.from)} to ${esc(v.to)}</span>`];
+    $('sleepPills').innerHTML = pills.join('');
+    showTime('sleepFrom', v.from);
+    showTime('sleepTo', v.to);
+    const k = $('keepTrainSwitch');
+    k.disabled = false;
+    k.checked = !!v.keepTrain;
+    $('keepTrainHint').textContent = v.keepTrain
+      ? 'On: the train stays connected all night, stopped, with the lights the Low power switches name switched off, so it\'s ready in the morning. For a train on USB power'
+      : 'Off: the train is let go for the night, and its green button brings it back in the morning';
+  }
+  $('sleepSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    const from = $('sleepFrom').value, to = $('sleepTo').value;
+    const kept = $('keepTrainSwitch').checked;
+    if (on && !confirm(`Turn on sleep mode? Every day from ${from} to ${to} the station sleeps: ` +
+      (kept ? 'the train stays connected and stopped, and the board' : 'the train\'s hub and the Bluetooth radio, the board') +
+      ', the signal and the speakers rest, and the children\'s pages say the North Pole is ' +
+      'asleep. If it\'s in those hours now, it goes to sleep straight away.')) { e.target.checked = false; return; }
+    try {
+      const res = await api(`/sleep?on=${on}`, { method: 'POST' });
+      if (res.ok) {
+        const v = await res.json();
+        renderSleep(v);
+        $('sleepNote').textContent = on ? 'Sleep mode is on.' : 'Sleep mode is off: everything wakes up.' +
+          (v.keepTrain ? '' : ' Press the hub\'s green button.');
+      }
+      else e.target.checked = !on;
+      refreshLive();
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
+  // Keep the train connected through sleep mode, or let it go for the night. Flicked while asleep, it applies at once.
+  $('keepTrainSwitch').addEventListener('change', async e => {
+    const keep = e.target.checked;
+    try {
+      const res = await api(`/sleep?keepTrain=${keep}`, { method: 'POST' });
+      if (res.ok) {
+        const v = await res.json();
+        renderSleep(v);
+        $('sleepNote').textContent = keep
+          ? (v.asleep ? 'The train is kept connected from now on. If its hub is off, press its green button once.' : 'Sleep mode will keep the train connected.')
+          : (v.asleep ? 'The train is let go for the rest of the night.' : 'Sleep mode will let the train go for the night.');
+      }
+      else e.target.checked = !keep;
+      refreshLive();
+    } catch (err) { e.target.checked = !keep; if (err.message !== 'login') console.error(err); }
+  });
+  ['sleepFrom', 'sleepTo'].forEach(id =>
+    $(id).addEventListener('change', () => saveHours('/sleep', 'sleepFrom', 'sleepTo', 'sleepNote', v => { renderSleep(v); refreshLive(); })));
+  $('surprisesSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    try {
+      const res = await api(`/surprises?on=${on}`, { method: 'POST' });
+      if (res.ok) renderSurprises(await res.json()); else e.target.checked = !on;
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
+  $('surpriseTry').addEventListener('click', async () => {
+    const b = $('surpriseTry'), kind = $('surpriseKind').value;
+    b.disabled = true;
+    $('surpriseNote').textContent = 'Trying it…';
+    setTimeout(refreshLive, 1500); // shows it playing
+    try {
+      const res = await api('/surprises/try' + (kind ? `?kind=${kind}` : ''), { method: 'POST' });
+      if (res.ok) { renderSurprises(await res.json()); $('surpriseNote').textContent = 'Done.'; }
+      else $('surpriseNote').textContent = (await res.json().catch(() => ({}))).error || "It couldn't play just now.";
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+    finally { b.disabled = false; }
+  });
+
+  // Santa's speakers: their USB sound card, whether it's plugged in and since when, its volume, and what Santa is saying.
+  const sinceText = ms => {
+    const m = Math.floor(ms / 60000);
+    return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`;
+  };
+  function renderSpeaker(sp) {
+    glance.speaker = sp;
+    renderGlance();
+    const s = sp.state, now = Date.parse(sp.now);
+    speakerClock.set(null);
+    const vol = $('speakerVolume');
+    vol.disabled = s.volume == null;
+    if (document.activeElement !== vol && s.volume != null) vol.value = s.volume;
+    $('speakerVolumeOut').textContent = s.volume == null && document.activeElement !== vol ? '–' : vol.value + '%';
+    mainVolume = s.volume;
+    idleVolume = s.idleVolume ?? null;
+    showIdleVolume();
+    // The speakers switch: off, nothing plays at the station until it's on again.
+    const sw = $('speakerSwitch');
+    sw.disabled = false;
+    sw.checked = !s.off;
+    $('speakerSwitchHint').textContent = s.off ? 'Off: nothing plays at the station, not even Santa'
+      : s.asleep ? 'On, turned down for sleep mode' : 'On';
+    if (s.card == null) {
+      $('speakerStatus').innerHTML = '<span class="pill">The Pi\'s own output</span>' +
+        '<div class="muted" style="margin-top:6px">No sound card is named (Voice:SoundCard), so Santa plays on the ' +
+        'Pi\'s default output and this panel can\'t see it.</div>';
+      return;
+    }
+    const pills = [s.present ? '<span class="pill ok">Plugged in <span id="spUptime"></span></span>'
+      : '<span class="pill bad">Not plugged in</span>'];
+    if (s.muted) pills.push('<span class="pill bad">Muted</span>');
+    if (s.off) pills.push('<span class="pill warn">Switched off</span>');
+    if (s.asleep) pills.push('<span class="pill warn">Turned down: sleep mode</span>');
+    if (s.speaking) pills.push(`<span class="pill">Speaking: ${esc(s.speaking)}</span>`);
+    const lines = [s.present ? `${esc(s.name || s.card)} · sound card ${esc(s.card)}`
+      : `No sound card "${esc(s.card)}". Plug the speakers' USB sound card into a black USB port on the Pi; until ` +
+        'then Santa can\'t be heard at the station, though the children still hear him on their phones.'];
+    if (s.lastSpoke) lines.push(`Santa last spoke ${sinceText(now - Date.parse(s.lastSpoke))}.`);
+    if (s.problem) lines.push(`<span class="problem">Last try: ${esc(s.problem)}</span>`);
+    $('speakerStatus').innerHTML = `<div class="pills">${pills.join('')}</div>` + lines.map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+    if (s.present && s.pluggedInSince) speakerClock.set({ uptimeId: 'spUptime', connected: now - Date.parse(s.pluggedInSince) });
+  }
+
+  // The speakers switch: on or off for everything at the station; if that fails it goes back.
+  $('speakerSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    try {
+      const res = await api(`/speaker/on?on=${on}`, { method: 'POST' });
+      if (res.ok) { renderSpeaker(await res.json()); refreshLive(); } else e.target.checked = !on;
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
+
+  // The volume slider: shows the level as it moves, and sets it on the speakers when let go.
+  $('speakerVolume').addEventListener('input', e => { $('speakerVolumeOut').textContent = e.target.value + '%'; });
+  $('speakerVolume').addEventListener('change', async e => {
+    try {
+      const res = await api('/speaker/volume?percent=' + e.target.value, { method: 'POST' });
+      $('voiceNote').textContent = res.ok ? "Set. Press Test Santa's voice to hear it."
+        : (await res.json().catch(() => ({}))).detail || "Couldn't set the volume.";
+      refreshLive();
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // Heads-ups for the grown-ups at the top of the workshop: from letters, and from what was said to Santa in Ask Santa.
+  let lastWishes = [], lastAsk = null;
+  function renderAlerts() {
+    const flagged = lastWishes.filter(w => w.reading?.parentHeadsUp);
+    const fromChats = lastAsk?.headsUps ?? [];
+    $('alerts').innerHTML = flagged.map(w =>
+      `<div class="alert"><strong>${esc(w.childName)}, ${day(w.day)}</strong>${esc(w.reading.parentHeadsUp)}</div>`).join('') +
+      fromChats.map(h => `<div class="alert"><strong>Ask Santa, ${whenText(h.at)}</strong>${esc(h.headsUp)}` +
+        `<div class="muted" style="margin-top:4px">They said: "${esc(h.question)}"</div></div>`).join('');
+  }
+
+  // Ask Santa, the Microphone part of Santa's voice and ears: Santa's ears on the Pi, the switch and hours, Talk to
+  // Santa, the chat going on now, and the questions with Santa's answers.
+  const whenText = d => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const chatStates = { starting: 'starting', listening: 'listening', answering: 'answering', song: 'playing a song' };
+  function renderAsk(a) {
+    const first = lastAsk === null;
+    lastAsk = a;
+    glance.ask = a;
+    renderGlance();
+    const sw = $('micSwitch');
+    sw.disabled = false;
+    sw.checked = a.enabled;
+    $('micSwitchHint').textContent = a.enabled ? `On: listens for "Hello Santa" from ${a.from} to ${a.to}` : 'Off: Santa doesn\'t listen';
+    showTime('micFrom', a.from);
+    showTime('micTo', a.to);
+    const e = a.ears;
+    const pills = [];
+    if (a.chat) pills.push(`<span class="pill ok">Chatting: ${esc(chatStates[a.chat.state] ?? a.chat.state)}</span>`);
+    else if (a.listening) pills.push('<span class="pill ok">Listening for "Hello Santa"</span>');
+    else if (a.enabled) pills.push(`<span class="pill warn">Not listening${a.notListening ? ': ' + esc(a.notListening) : ''}</span>`);
+    else pills.push('<span class="pill">Off</span>');
+    if (!e || !e.online) pills.push('<span class="pill bad">Ears offline</span>');
+    else {
+      if (e.keyboard) pills.push('<span class="pill">Keyboard ears</span>');
+      else if (e.mic === false) pills.push('<span class="pill bad">No microphone</span>');
+      if (!e.wakeModel && !e.keyboard) pills.push('<span class="pill warn">No wake word yet</span>');
+    }
+    if (!a.claude) pills.push('<span class="pill warn">No Claude</span>');
+    $('micPills').innerHTML = pills.join('');
+    const lines = [];
+    if (!e || !e.online) lines.push('<span class="problem">Santa\'s ears aren\'t running: the northpole-ears service on the Pi. ' +
+      'Its log: journalctl -u northpole-ears</span>');
+    else {
+      if (e.mic === false) lines.push(`<span class="problem">The microphone isn't recording: ${esc(e.problem || 'no sound card')}</span>`);
+      else if (!e.keyboard) lines.push(`Microphone on sound card ${esc(e.card || 'default')}` +
+        (e.floorDb != null ? ` · the room at ${Math.round(e.floorDb)} dBFS` : '') + (e.whisper ? ` · Whisper ${esc(e.whisper)}` : ''));
+      if (!e.wakeModel && !e.keyboard) lines.push('There\'s no "Hello Santa" model on the Pi yet, so only Talk to Santa starts a chat.');
+    }
+    lines.push(`Today: ${a.today.questions} of ${a.today.limit} questions answered, ${money(a.today.spendUsd)}.`);
+    if (a.lastWake) lines.push(`Last "Hello Santa" ${whenText(a.lastWake.at)}` + (a.lastWake.ignored ? `, not answered: ${esc(a.lastWake.ignored)}.` : '.'));
+    $('micStatus').innerHTML = lines.map(l => `<div class="muted" style="margin-top:6px">${l}</div>`).join('');
+    $('talkToSanta').hidden = !!a.chat;
+    $('endChat').hidden = !a.chat;
+    $('askedCount').textContent = a.asked.length;
+    $('askedKeep').textContent = a.asked.length ? `Kept for ${a.keepDays} days, newest first.` : 'Nothing asked yet.';
+    $('askedList').innerHTML = a.asked.map(q => `<div class="qa${q.headsUp ? ' flag' : ''}">` +
+      `<div class="when">${whenText(q.at)}</div><div class="q">"${esc(q.question)}"</div>` +
+      (q.answer ? `<div class="a">Santa: ${esc(q.answer)}</div>` : '') +
+      (q.actions?.length ? `<div class="when">${esc(q.actions.join(' · '))}</div>` : '') +
+      (q.note ? `<div class="when">${esc(q.note)}</div>` : '') +
+      (q.headsUp ? `<div class="heads">Heads-up: ${esc(q.headsUp)}</div>` : '') + '</div>').join('');
+    if (!first) renderAlerts();
+  }
+  $('micSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    try {
+      const res = await api(`/ask-santa?on=${on}`, { method: 'POST' });
+      if (res.ok) renderAsk(await res.json()); else e.target.checked = !on;
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
+  ['micFrom', 'micTo'].forEach(id =>
+    $(id).addEventListener('change', () => saveHours('/ask-santa', 'micFrom', 'micTo', 'micHoursNote', renderAsk)));
+  $('talkToSanta').addEventListener('click', async () => {
+    const b = $('talkToSanta');
+    b.disabled = true;
+    try {
+      const res = await api('/ask-santa/talk', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { renderAsk(data); $('talkNote').textContent = 'Santa is listening: after the chime, ask him at the station.'; }
+      else $('talkNote').textContent = `Not now: ${data.error || 'Santa couldn\'t start a chat.'}`;
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+    finally { b.disabled = false; }
+  });
+  $('endChat').addEventListener('click', async () => {
+    try {
+      const res = await api('/ask-santa/end', { method: 'POST' });
+      if (res.ok) { renderAsk(await res.json()); $('talkNote').textContent = 'The chat is over.'; }
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // The quiz, in Family fun: Start and End, the question going on now with what Santa heard and the
+  // buttons that put him right, the next quiz to read, change or swap a question in, and the quizzes played.
+  const quizStates = {
+    starting: 'starting', intro: 'welcome', round: 'a new round', asking: 'asking', song: 'the music box is playing',
+    thinking: 'thinking time', listening: 'listening for the answer', judging: 'judging', answer: 'the answer', lap: 'the train\'s lap',
+    finale: 'the finale',
+  };
+  let quizNextSig = null;
+  function renderQuiz(z) {
+    glance.quiz = z;
+    renderGlance();
+    const p = z.playing;
+    const pills = [];
+    if (p) pills.push(`<span class="pill ok">Playing: ${p.round > 0 ? `round ${p.round} of ${p.rounds}, ` : ''}${esc(quizStates[p.state] ?? p.state)}</span>`,
+      `<span class="pill ok">${p.snowflakes} of ${p.most} snowflakes</span>`);
+    else if (z.whyNot) pills.push(`<span class="pill warn">Not now: ${esc(z.whyNot)}</span>`);
+    else pills.push('<span class="pill ok">Ready</span>');
+    if (z.writing) pills.push('<span class="pill">Writing the next quiz…</span>');
+    if (!z.claude) pills.push('<span class="pill warn">No Claude: the built-in quiz</span>');
+    $('quizPills').innerHTML = pills.join('');
+    $('quizStatus').innerHTML = `<div class="muted" style="margin-top:6px">Today: ${z.today.quizzes} of ${z.today.limit} quizzes, ${money(z.today.spendUsd)}.</div>`;
+    $('quizStart').hidden = !!p;
+    $('quizEnd').hidden = !p;
+    $('quizNow').hidden = !p;
+    if (p) {
+      $('quizWhere').textContent = p.round > 0 ? `Round ${p.round} of ${p.rounds}: ${p.roundTitle}` +
+        (p.number && p.question ? ` · ${p.bonus ? 'bonus question' : `question ${p.number}`}` : '') : 'Starting';
+      $('quizQuestion').textContent = p.question ? `${p.question} (answer: ${p.answer})` : '';
+      $('quizHeard').textContent = p.heard ? `Santa heard: "${p.heard}"${p.verdict ? ` · ${p.verdict}` : ''}` : (p.verdict ?? '');
+      const l = p.last;
+      $('quizLast').textContent = l ? `Last question: ${l.question} · answer ${l.answer} · ` +
+        `${l.heard.length ? 'heard ' + l.heard.map(h => `"${h}"`).join(', ') : 'nothing heard'} · ${l.outcome}` : '';
+      const live = p.question && !p.resolved;
+      document.querySelectorAll('[data-quiz]').forEach(b => {
+        b.disabled = b.dataset.quiz === 'Right' ? !p.rightTarget : !live;
+        // Right after all counts what Santa just heard; between questions, or before the next is answered, the last one.
+        if (b.dataset.quiz === 'Right') b.textContent = p.rightTarget === 'last' ? 'Last answer was right' : 'Right after all';
+      });
+    }
+    renderQuizNext(z.next, z.claude, z.writing, !!p);
+    $('quizPlayedCount').textContent = z.played.length;
+    $('quizPlayedKeep').textContent = z.played.length ? `Kept for ${z.keepDays} days, newest first.` : 'No quizzes played yet.';
+    $('quizPlayedList').innerHTML = z.played.map(g => `<div class="qa">` +
+      `<div class="when">${whenText(g.started)}${g.byVoice ? ' · asked for in a chat' : ''}</div>` +
+      `<div class="q">${g.snowflakes} of ${g.most} snowflakes</div>` +
+      (g.ended ? (g.endedBecause ? `<div class="when">Stopped early: ${esc(g.endedBecause)}</div>` : '') : '<div class="when">Playing now</div>') +
+      g.turns.map(t => `<div class="a">R${t.round} ${t.bonus ? 'bonus' : `Q${t.number}`}: ${esc(t.question)} ` +
+        `<strong>${esc(t.answer)}</strong> · ${t.heard.length ? 'heard ' + t.heard.map(h => `"${esc(h)}"`).join(', ') : 'nothing heard'} · ` +
+        `${esc(t.outcome)}${t.snowflakes ? ` (+${t.snowflakes})` : ''}</div>`).join('') + '</div>').join('');
+  }
+
+  // The next quiz: every question with its answer, hint and fact, each to change or to swap for a new one. It isn't
+  // drawn again while a question is being changed, or when nothing in it has changed.
+  let quizNext = null;
+  function renderQuizNext(next, claude, writing, playing) {
+    quizNext = next;
+    const sig = JSON.stringify([next, writing, playing]);
+    if (sig === quizNextSig || $('quizNextList').querySelector('.quiz-edit')) return;
+    quizNextSig = sig;
+    $('quizRewrite').hidden = !claude || playing || writing;
+    if (!next) {
+      // Claude writes the next quiz once one is over, so there's nothing to show until then.
+      $('quizNextCount').textContent = 0;
+      $('quizNextAbout').textContent = writing ? 'Santa is writing the next quiz: it shows here in a minute or so.'
+        : playing ? 'Santa writes the next quiz as soon as this one is over.' : 'Santa writes the next quiz in a moment.';
+      $('quizNextList').innerHTML = '';
+      return;
+    }
+    const all = next.rounds.flatMap(r => r.questions);
+    $('quizNextCount').textContent = all.length;
+    $('quizNextAbout').textContent = (next.builtIn
+      ? (claude ? 'Santa hasn\'t written the next quiz yet, so this built-in one would play.' : 'With no Claude, Santa plays this built-in quiz.')
+      : `Written by Claude ${whenText(next.written)}${next.edited ? ', changed by an elf' : ''}.`) +
+      ' Change a question or swap it for a new one; playing it unread is fine too.';
+    $('quizNextList').innerHTML = next.rounds.map((r, ri) => `<div class="when" style="margin-top:10px"><strong>Round ${ri + 1}: ${esc(r.title)}</strong> · ${esc(r.intro)}</div>` +
+      r.questions.map((q, qi) => `<div class="qa" data-round="${ri + 1}" data-q="${qi + 1}">` +
+        `<div class="when">${q.bonus ? 'Bonus question' : `Question ${qi + 1}`}${q.song ? ' · the music box plays it' : ''}</div>` +
+        `<div class="q">${esc(q.song ? `Name that carol: ${q.song}` : q.text)}</div>` +
+        `<div class="a">Answer: ${esc(q.answer)}${q.also.length ? ` (also ${esc(q.also.join(', '))})` : ''}</div>` +
+        `<div class="when">Hint: ${esc(q.hint)}${q.fact ? ` · Fact: ${esc(q.fact)}` : ''}</div>` +
+        `<div class="actions"><button class="btn secondary" data-edit>Change</button>` +
+        `<button class="btn secondary" data-swap>Swap for a new one</button></div></div>`).join('')).join('');
+  }
+
+  $('quizNextList').addEventListener('click', async e => {
+    const box = e.target.closest('.qa');
+    if (!box) return;
+    const [round, n] = [Number(box.dataset.round), Number(box.dataset.q)];
+    const q = quizNext.rounds[round - 1].questions[n - 1];
+    if (e.target.matches('[data-edit]')) {
+      const field = (name, label, value, area) => `<label>${label}` + (area
+        ? `<textarea name="${name}" rows="2" maxlength="300">${esc(value)}</textarea>`
+        : `<input name="${name}" value="${esc(value)}" maxlength="300">`) + '</label>';
+      box.insertAdjacentHTML('beforeend', '<form class="quiz-edit">' +
+        (q.song ? `<p class="muted">The carol stays ${esc(q.song)}: swap it for another instead.</p>`
+          : field('text', 'Question', q.text, true) + field('answer', 'Answer', q.answer)) +
+        field('also', 'Also right (commas between)', q.also.join(', ')) + field('hint', 'Hint', q.hint, true) +
+        field('fact', 'Fact', q.fact, true) +
+        '<div class="actions"><button class="btn go" type="submit">Save</button><button class="btn secondary" type="button" data-cancel>Cancel</button></div>' +
+        '<p class="muted" role="status"></p></form>');
+      e.target.closest('.actions').hidden = true;
+    } else if (e.target.matches('[data-cancel]')) {
+      quizNextSig = null;
+      box.querySelector('.quiz-edit').remove();
+      refreshLive();
+    } else if (e.target.matches('[data-swap]')) {
+      const b = e.target;
+      b.disabled = true;
+      b.textContent = 'Writing a new one…';
+      try {
+        const res = await api(`/quiz/next/${round}/${n}/swap`, { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) renderQuiz(data);
+        else { b.textContent = 'Swap for a new one'; b.disabled = false; $('quizNote').textContent = `Not swapped: ${data.error || 'it didn\'t work'}`; }
+      } catch (err) { if (err.message !== 'login') console.error(err); }
+    }
+  });
+  $('quizNextList').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const box = form.closest('.qa');
+    const body = Object.fromEntries(new FormData(form));
+    try {
+      const res = await api(`/quiz/next/${box.dataset.round}/${box.dataset.q}`, { method: 'POST', body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { form.remove(); quizNextSig = null; renderQuiz(data); }
+      else form.querySelector('[role=status]').textContent = data.error || 'Not saved';
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+  $('quizStart').addEventListener('click', async () => {
+    const b = $('quizStart');
+    b.disabled = true;
+    try {
+      const res = await api('/quiz/start', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { renderQuiz(data); $('quizNote').textContent = 'The quiz is starting at the station.'; }
+      else $('quizNote').textContent = `Not now: ${data.error || 'the quiz couldn\'t start.'}`;
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+    finally { b.disabled = false; }
+  });
+  $('quizEnd').addEventListener('click', async () => {
+    try {
+      const res = await api('/quiz/end', { method: 'POST' });
+      if (res.ok) { renderQuiz(await res.json()); $('quizNote').textContent = 'The quiz is over.'; }
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+  document.querySelectorAll('[data-quiz]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const res = await api(`/quiz/control/${b.dataset.quiz}`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { renderQuiz(data); $('quizNote').textContent = { Right: 'Santa counts it right.', Again: 'Santa asks it again.', Skip: 'Santa skips it.' }[b.dataset.quiz]; }
+      else $('quizNote').textContent = data.error || 'Not now';
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  }));
+  $('quizRewrite').addEventListener('click', async () => {
+    if (!confirm('Write a whole new quiz in place of this one? Any changes made to it go.')) return;
+    try {
+      const res = await api('/quiz/next/rewrite', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { renderQuiz(data); $('quizNote').textContent = 'Santa is writing a new quiz: it shows here in a minute or so.'; }
+      else $('quizNote').textContent = data.error || 'Not now';
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // The Pi's uptime, counted on each second from what the Pi said at the last fetch, so the phone's clock doesn't matter.
+  // It stops while the Pi is going down.
+  let piUp = null;
+  const upText = s => {
+    const d = Math.floor(s / 86400), t = s % 86400;
+    const hms = `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    return d ? `${d} ${d === 1 ? 'day' : 'days'} ${hms}` : hms;
+  };
+  // On the Pi's drawer bar and its tile, shorter: days and hours, or hours and minutes.
+  const upShort = s => {
+    const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+    return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : `${m} min`;
+  };
+  function tickPi() {
+    if (!piUp || away) return;
+    const up = piUp.seconds + Math.floor((performance.now() - piUp.fetched) / 1000);
+    const el = $('piUptime');
+    if (el) el.textContent = upText(up);
+    for (const id of ['piUpShort', 'piUpTile']) { const short = $(id); if (short) short.textContent = upShort(up); }
+  }
+  setInterval(tickPi, 1000);
+
+  // The Pi's health, at the top of its drawer: how long it has been up, its temperature and whether it has had to
+  // slow down, from vcgencmd. The Pi 5 starts slowing itself down at 80 °C. The since-boot flags stay until the next reboot.
+  function renderPi(p) {
+    const lines = [`Last boot ${esc(whenText(p.bootedAt))}`];
+    const pills = ['<span class="pill ok">Up <span id="piUptime"></span></span>'];
+    piUp = { seconds: p.uptimeSeconds, fetched: performance.now() };
+    if (p.tempC != null) {
+      const kind = p.tempC >= 80 ? 'bad' : p.tempC >= 70 ? 'warn' : 'ok';
+      pills.push(`<span class="pill ${kind}">${p.tempC.toFixed(1)} °C</span>`);
+    }
+    if (p.throttled != null) {
+      const earlier = p.sinceBoot.filter(f => !p.now.includes(f));
+      pills.push(...p.now.map(f => `<span class="pill bad">${esc(f)} now</span>`),
+        ...earlier.map(f => `<span class="pill warn">${esc(f)} since boot</span>`));
+      if (!p.sinceBoot.length) pills.push('<span class="pill ok">Not throttled since boot</span>');
+      lines.push(`vcgencmd: temp ${p.tempC ?? '?'} °C · throttled=${esc(p.throttled)}`);
+    }
+    if (p.sinceBoot.includes('Under-voltage'))
+      lines.push("Under-voltage means the power supply or its cable can't keep up. The Pi 5 wants its own 5 A supply.");
+    if (p.tempC >= 75 || p.sinceBoot.includes('Soft temp limit')) lines.push('Running hot: give the Pi some air, or a fan.');
+    if (p.problem) lines.push(`<span class="problem">${esc(p.problem)}</span>`);
+    $('piStatus').innerHTML = (pills.length ? `<div class="pills">${pills.join('')}</div>` : '') +
+      lines.map((l, i) => `<div class="muted"${i || pills.length ? ' style="margin-top:6px"' : ''}>${l}</div>`).join('');
+    glance.pi = p;
+    renderGlance();
+  }
+
+  // The Pi's drawer: reboots or shuts down the whole Pi, after a yes. A reboot waits for HQ to stop and come back, then
+  // reloads the page; a shutdown waits for HQ to stop, then says when it's safe to unplug.
+  const powerAsks = {
+    Reboot: 'Reboot the Pi? The train, Santa and these pages stop for about a minute, then come back by themselves.',
+    Shutdown: 'Shut down the Pi? It stays off until you unplug its power and plug it back in.',
+  };
+  let away = false; // the Pi is going: the page stops refreshing meanwhile
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const piAnswers = () => fetch('/api/elves/train', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+    .then(() => true, () => false);
+  async function waitForPi(answering, minutes) {
+    for (const until = Date.now() + minutes * 60000; Date.now() < until;) {
+      await sleep(3000);
+      if (await piAnswers() === answering) return true;
+    }
+    return false;
+  }
+
+  async function power(action) {
+    if (!confirm(powerAsks[action])) return;
+    const buttons = document.querySelectorAll('[data-power]');
+    const note = text => { $('powerNote').textContent = text; };
+    const giveUp = text => { note(text); away = false; buttons.forEach(x => { x.disabled = false; }); };
+    buttons.forEach(x => { x.disabled = true; });
+    note(action === 'Reboot' ? 'Rebooting…' : 'Shutting down…');
+    const res = await api('/pi/' + action, { method: 'POST' }).catch(err => {
+      giveUp(err.message === 'login' ? '' : "Couldn't reach the Pi.");
+      throw err;
+    });
+    if (!res.ok) return giveUp((await res.json().catch(() => ({}))).detail || `The Pi said no (${res.status}).`);
+
+    away = true;
+    if (!await waitForPi(false, 1)) return giveUp("HQ is still running a minute later, so the Pi didn't go. Check its logs.");
+    if (action === 'Shutdown') {
+      return note("The Pi is shutting down. When its light stays red, in about 20 seconds, it's safe to unplug. " +
+        'To start it again, plug the power back in.');
+    }
+    note('The Pi is restarting. This page comes back by itself in about a minute.');
+    if (await waitForPi(true, 4)) location.reload();
+    else giveUp("The Pi isn't back after 4 minutes. Check its light; if it's red, unplug the power and plug it back in.");
+  }
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    try {
+      if (b.dataset.power) await power(b.dataset.power);
+      if (b.id === 'voiceTest') {
+        b.disabled = true;
+        $('voiceNote').textContent = 'Santa is speaking…';
+        setTimeout(refreshLive, 1200); // shows him speaking
+        try {
+          const res = await api('/voice/test', { method: 'POST', body: JSON.stringify({ text: $('voiceText').value }) });
+          $('voiceNote').textContent = res.ok
+            ? `Santa spoke on ${(await res.json()).speaker}. Nothing heard? Check the speakers' power and their own knob.`
+            : `Santa couldn't speak: ${(await res.json().catch(() => ({}))).detail || 'is Piper running?'}`;
+        } finally { b.disabled = false; refresh(); } // the Scenario panel counts the line too
+      }
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // The train every 3 s, the rest every 15 s, and everything at once when the phone comes back to the page.
+  // House lights: the IKEA hub's lamps and plugs. Its pills and two switches, and a row for each lamp and plug with its
+  // Allowed switch, its part in a run, Blink, and for an allowed plug a switch to use now.
+  const kindNames = { Plug: 'Plug', Colour: 'Colour lamp', White: 'White lamp', Dimmable: 'Dimmable lamp' };
+  const runNames = { Leave: 'Left alone', On: 'On', Off: 'Off', Colours: 'On, in colours' };
+  function houseStatus(h) {
+    if (!h.configured) return [['Not set up', '']];
+    const allowed = h.devices.filter(d => d.allowed).length;
+    return [
+      h.hub.problem ? ['Hub problem', 'bad'] : !h.on ? ['Switched off', ''] : h.asleep ? ['Asleep', ''] : ['Joins in', 'ok'],
+      ...(h.on ? [[`${allowed} allowed`, allowed ? '' : 'warn']] : []),
+      ...(h.scene ? [[h.scene[0].toUpperCase() + h.scene.slice(1), 'ok']] : []),
+    ];
+  }
+  function renderHouse(h, force) {
+    glance.house = h;
+    renderGlance();
+    $('housePills').innerHTML = houseStatus(h).map(([text, kind]) => pill(text, kind)).join('') +
+      (h.hub.problem ? `<div class="muted problem" style="margin-top:6px">${esc(h.hub.problem)}</div>` : '');
+    if (!h.configured) {
+      for (const id of ['houseSwitch', 'houseDimSwitch', 'houseTry']) $(id).disabled = true;
+      $('houseSwitchHint').textContent = 'No hub in the settings';
+      $('houseDimHint').textContent = 'Off';
+      $('houseList').innerHTML = '<p class="muted">Pair the Pi with the hub, then put its address, token and certificate ' +
+        'in /etc/northpole/hq.env (NorthPole__House__Hub, __Token and __CertificateSha256).</p>';
+      return;
+    }
+    const sw = $('houseSwitch');
+    sw.disabled = false;
+    sw.checked = h.on;
+    $('houseSwitchHint').textContent = !h.on ? 'Off: the lamps and plugs are left alone'
+      : h.asleep ? 'On, resting while the station sleeps' : `On: the hub at ${h.hub.address}`;
+    const dim = $('houseDimSwitch');
+    dim.disabled = !h.on;
+    dim.checked = h.dimForSanta;
+    $('houseDimHint').textContent = h.dimForSanta ? `On: lamps that are on dim to a warm ${h.santaLevel}% while he speaks` : 'Off';
+    $('houseTry').disabled = !h.joining;
+    const html = h.devices.length === 0 ? '<p class="muted">No lamps or plugs from the hub yet.</p>' : h.devices.map(d => {
+      const state = !d.reachable ? pill('Not reachable', 'bad') : pill(d.on ? (d.level != null ? `On ${d.level}%` : 'On') : 'Off', d.on ? 'ok' : '');
+      const runs = Object.entries(runNames).filter(([k]) => k !== 'Colours' || d.kind === 'Colour')
+        .map(([k, v]) => `<option value="${k}"${d.run === k ? ' selected' : ''}>${v}</option>`).join('');
+      return `<div class="house-dev${d.allowed ? ' allowed' : ''}" data-id="${esc(d.id)}">` +
+        `<div class="house-name"><strong>${esc(d.name)}</strong><span class="muted">${esc(d.room ?? 'No room')} · ${esc(kindNames[d.kind] ?? d.kind)}</span></div>` +
+        `<span class="pills">${state}</span>` +
+        `<label class="toggle"><input type="checkbox" role="switch" data-allow${d.allowed ? ' checked' : ''} aria-label="Allow ${esc(d.name)}">` +
+        '<span class="track" aria-hidden="true"><span class="knob"></span></span><span class="words"><span class="title">Allowed</span></span></label>' +
+        `<label class="house-run">On a run <select data-run${d.allowed ? '' : ' disabled'} aria-label="${esc(d.name)} on a run">${runs}</select></label>` +
+        '<div class="actions"><button class="btn secondary" data-blink>Blink</button>' +
+        (d.allowed && d.kind === 'Plug' && d.reachable
+          ? `<button class="btn ${d.on ? 'secondary' : 'go'}" data-switch="${!d.on}">${d.on ? 'Switch off' : 'Switch on'}</button>` : '') +
+        '</div></div>';
+    }).join('');
+    // Not while an elf is choosing in the list, unless it's the answer to their own change.
+    if ((force || !$('houseList').contains(document.activeElement)) && drawn.get('houseList') !== html) {
+      drawn.set('houseList', html);
+      $('houseList').innerHTML = html;
+    }
+  }
+  async function houseCall(path, note, noteId = 'houseNote') {
+    try {
+      const res = await api(path, { method: 'POST' });
+      const body = (res.headers.get('content-type') ?? '').includes('json') ? await res.json() : null;
+      if (!res.ok) { $(noteId).textContent = body?.error ?? 'That didn\'t work.'; return false; }
+      if (body?.devices) renderHouse(body, true);
+      $(noteId).textContent = note ?? '';
+      return true;
+    } catch (err) { if (err.message !== 'login') console.error(err); return false; }
+  }
+  const houseAgain = () => api('/house').then(r => r.json()).then(h => renderHouse(h)).catch(() => { });
+  $('houseSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    if (!await houseCall(`/house?on=${on}`, on ? 'The house joins in.' : 'Switched off: anything playing goes back to how it was.'))
+      e.target.checked = !on;
+  });
+  $('houseDimSwitch').addEventListener('change', async e => {
+    const on = e.target.checked;
+    if (!await houseCall(`/house?dimForSanta=${on}`)) e.target.checked = !on;
+  });
+  $('houseTry').addEventListener('click', async () => {
+    if (await houseCall('/house/try', 'Trying the run\'s lights: green, red at the North Pole, green again, then back, in about 25 s.'))
+      for (const s of [3, 10, 18, 27]) setTimeout(houseAgain, s * 1000);
+  });
+  $('houseList').addEventListener('change', e => {
+    const row = e.target.closest('.house-dev');
+    if (!row) return;
+    const id = encodeURIComponent(row.dataset.id);
+    if (e.target.matches('[data-allow]')) {
+      const on = e.target.checked;
+      houseCall(`/house/devices/${id}?allowed=${on}`, null, 'houseListNote').then(ok => { if (!ok) e.target.checked = !on; });
+    } else if (e.target.matches('[data-run]')) houseCall(`/house/devices/${id}?run=${e.target.value}`, null, 'houseListNote');
+  });
+  $('houseList').addEventListener('click', async e => {
+    const b = e.target.closest('button'), row = e.target.closest('.house-dev');
+    if (!b || !row) return;
+    const id = encodeURIComponent(row.dataset.id), name = row.querySelector('strong').textContent;
+    b.disabled = true;
+    if (b.matches('[data-blink]')) {
+      $('houseListNote').textContent = `Blinking ${name}…`;
+      await houseCall(`/house/devices/${id}/blink`, `${name} blinked twice.`, 'houseListNote');
+      b.disabled = false;
+    } else if (b.matches('[data-switch]')) {
+      const on = b.dataset.switch === 'true';
+      if (!await houseCall(`/house/devices/${id}/switch?on=${on}`, `${name} switched ${on ? 'on' : 'off'}.`, 'houseListNote')) b.disabled = false;
+    }
+  });
+
+  async function refreshLive() {
+    try {
+      const [train, speaker, surprises, sleepMode, ask, quiz] = await Promise.all([api('/train').then(r => r.json()),
+        api('/speaker').then(r => r.json()), api('/surprises').then(r => r.json()), api('/sleep').then(r => r.json()),
+        api('/ask-santa').then(r => r.json()), api('/quiz').then(r => r.json())]);
+      panel.render(train);
+      showTrainSettings(train);
+      renderSpeaker(speaker);
+      renderAsk(ask);
+      renderQuiz(quiz);
+      renderSurprises(surprises);
+      renderSleep(sleepMode);
+    }
+    catch (e) { if (e.message !== 'login') console.error(e); }
+  }
+  const showing = () => !away && !$('app').hidden && !document.hidden;
+  refresh();
+  setInterval(() => { if (showing()) refreshLive(); }, 3000);
+  setInterval(() => { if (showing()) refresh(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (showing()) refresh(); });
+})();
+</script>
+</body>
+</html>

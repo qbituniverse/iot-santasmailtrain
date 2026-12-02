@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="application-name" content="Mail Train">
+  <meta name="apple-mobile-web-app-title" content="Mail Train">
+  <meta name="theme-color" content="#0e3b2c">
+  <meta name="robots" content="noindex">
+  <title>The Train Driver</title>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body class="elves">
+  <header class="top">
+    <h1>North Pole Mail</h1>
+  </header>
+
+  <main class="page">
+    <!-- Sleep mode: no driving until the morning. The page wakes by itself when the station does. -->
+    <section class="panel driver-page asleep" id="asleepCard" hidden aria-live="polite">
+      <h2>The Train Driver</h2>
+      <p class="asleep-title">Shh! The North Pole is asleep until <span id="asleepUntil">the morning</span>.</p>
+      <p class="muted">The train is resting, and so are the elves. Come back after that to drive it.</p>
+    </section>
+    <section class="panel driver-page" id="trainPanel">
+      <h2>The Train Driver</h2>
+      <div id="trainStatus" class="muted">Checking…</div>
+      <label class="toggle" for="listenSwitch">
+        <input type="checkbox" id="listenSwitch" role="switch" disabled>
+        <span class="track" aria-hidden="true"><span class="knob"></span></span>
+        <span class="words"><span class="title">Listen for the train</span><span class="hint" id="listenHint">Checking…</span></span>
+      </label>
+      <section class="driver" aria-label="Drive the train">
+        <p class="muted">Press Start driving to take the controls, and Stop driving to give the train back to the post.</p>
+        <div class="actions">
+          <button class="btn go" id="driveToggle" data-cmd="DrivingOn" disabled>Start driving</button>
+        </div>
+        <div class="actions">
+          <button class="btn go" data-drive="reverse">&larr; Reverse</button>
+          <button class="btn" data-cmd="Stop">Stop</button>
+          <button class="btn go" data-drive="forward">Forward &rarr;</button>
+        </div>
+        <label class="speed" for="speed">
+          <span>Speed <output id="speedOut" for="speed">30</output> of <span id="speedMax">70</span></span>
+          <input type="range" id="speed" min="0" max="70" step="10" value="30">
+        </label>
+        <label class="toggle" for="lightsSwitch">
+          <input type="checkbox" id="lightsSwitch" role="switch" disabled>
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span class="words"><span class="title">Lights</span><span class="hint" id="lightsHint">the train's headlights</span></span>
+        </label>
+        <p class="muted" id="driverNote" role="status"></p>
+      </section>
+    </section>
+  </main>
+
+<script src="/js/train-panel.js?v=15"></script>
+<script>
+(() => {
+  // No PIN here: the card's code in the address (/D/M4XP) is the key, the driver's API takes only the driving
+  // commands, and the signal box keeps its own limits. A new code makes an old card's page say so.
+  const code = encodeURIComponent(location.pathname.split('/')[2] || '');
+  async function api(path, options) {
+    const res = await fetch(`/api/driver/${code}` + path, options);
+    if (res.status === 404) {
+      document.getElementById('trainStatus').innerHTML = '<span class="pill bad">This card no longer works</span>' +
+        '<div class="muted" style="margin-top:6px">Ask a grown-up for the new train driver card.</div>';
+      throw new Error('old card');
+    }
+    if (!res.ok && res.status !== 503) throw new Error(`The train page got ${res.status}`);
+    return res;
+  }
+
+  const panel = NorthPole.trainPanel({ root: document.getElementById('trainPanel'), api, onCommand: refresh });
+
+  // In sleep mode the controls go away and the page says so, until the station wakes.
+  async function refresh() {
+    try {
+      const t = await api('/train').then(r => r.json());
+      const asleep = !!t.sleep?.asleep;
+      document.getElementById('trainPanel').hidden = asleep;
+      document.getElementById('asleepCard').hidden = !asleep;
+      if (asleep) document.getElementById('asleepUntil').textContent = t.sleep.until || 'the morning';
+      else panel.render(t);
+    }
+    catch (e) { console.error(e); }
+  }
+
+  // Every 3 s, and at once when the phone comes back to the page.
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>

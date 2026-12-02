@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Runs on the Raspberry Pi 5, with a speaker at the "North Pole" station.
+       Serves the kids' wish pages, prints QR cards and LEGO mosaic plans, asks Claude to write Santa's reply,
+       speaks it with Piper, and tells the signal box when to run the mail train. -->
+  <PropertyGroup>
+    <UserSecretsId>northpole-hq</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.*" />
+    <PackageReference Include="QRCoder" Version="1.8.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The train's own sounds ship with HQ; make-santa-train.py, which makes them, stays in the repo. -->
+    <None Update="sounds\*.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Pairs the Pi with an IKEA DIRIGERA hub for the house lights, once: python3 House/pair.py HUB_ADDRESS. -->
+    <None Update="House\pair.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NorthPole.Contracts\NorthPole.Contracts.csproj" />
+    <ProjectReference Include="..\NorthPole.Messaging\NorthPole.Messaging.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="application-name" content="Mail Train">
+  <meta name="apple-mobile-web-app-title" content="Mail Train">
+  <meta name="theme-color" content="#0e3b2c">
+  <meta name="robots" content="noindex">
+  <title>Letters and shopping list</title>
+  <link rel="stylesheet" href="/css/site.css">
+  <script src="/js/theme.js?v=1"></script>
+</head>
+<body class="elves">
+  <header class="top">
+    <h1>Letters &amp; shopping list</h1>
+    <nav aria-label="The elves' pages"><a href="/elves.html">Workshop</a><a href="/letters.html" aria-current="page">Letters &amp; shopping list</a><a href="/cipher.html" data-cipher hidden>Elf Cipher</a><a href="/cards.html">QR cards</a></nav>
+  </header>
+
+  <main class="page wide">
+    <p id="needLogin" class="muted" hidden>Please <a href="/elves.html">log in to the workshop</a> first.</p>
+    <div id="app" hidden>
+      <div class="toolbar">
+        <div class="chips" id="familyFilter" role="group" aria-label="Show the letters and shopping list for">
+          <button type="button" class="chip" data-who="" aria-pressed="true">All</button>
+        </div>
+        <button class="btn secondary" id="printShopping">Print the shopping list</button>
+      </div>
+      <section class="panel december" aria-labelledby="decemberTitle">
+        <h2 id="decemberTitle">This December</h2>
+        <div><span class="stat" id="wishCount">0</span> <span class="muted" id="wishCountLabel">wishes sent</span></div>
+        <div class="graph-box">
+          <div class="wish-graph" id="wishGraph"></div>
+          <div class="wg-legend" aria-hidden="true">Fewer <i class="wg-cell l0"></i><i class="wg-cell l1"></i><i class="wg-cell l2"></i><i class="wg-cell l3"></i> More</div>
+        </div>
+        <div class="actions" id="childActions"></div>
+      </section>
+      <div class="letters-layout">
+        <section class="letters-col" aria-label="Letters">
+          <div id="wishes" class="wishes"></div>
+        </section>
+        <section class="panel shopping-col" aria-labelledby="shoppingTitle">
+          <h2 id="shoppingTitle">Shopping list</h2>
+          <p class="print-only" id="printHeading"></p>
+          <ul class="shop-list" id="shopping"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+<script src="/js/elves-nav.js?v=1"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+  async function api(path, options) {
+    const res = await fetch('/api/elves' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+    if (res.status === 401) { $('needLogin').hidden = false; $('app').hidden = true; throw new Error('login'); }
+    return res;
+  }
+
+  // One name filter for the whole page, as a row of buttons: All, or one of the family. Each browser keeps its own
+  // choice, so it stays put through the page's refreshes and the next visit.
+  let wishes = [];
+  const FilterKey = 'elves.family';
+  const stored = () => { try { return localStorage.getItem(FilterKey) || ''; } catch { return ''; } };
+  let current = null; // the chosen id, '' for All; null until the family is known
+  const who = () => current || '';
+  const nameOf = id => family.find(c => c.id === id)?.name || id;
+  const chosen = () => who() ? wishes.filter(w => w.childId === who()) : wishes;
+
+  function renderFilter(children) {
+    if (current === null) current = stored();
+    if (current && !children.some(c => c.id === current)) current = '';
+    const buttons = [{ id: '', name: 'All' }, ...children].map(c =>
+      `<button type="button" class="chip" data-who="${esc(c.id)}" aria-pressed="${c.id === current}">${esc(c.name)}</button>`).join('');
+    if ($('familyFilter').innerHTML !== buttons) $('familyFilter').innerHTML = buttons;
+  }
+
+  function renderWishes() {
+    $('wishes').innerHTML = chosen().map(w => `
+      <article class="wish">
+        <div>
+          <div class="meta">${esc(w.childName)} · ${day(w.day)} · ${esc(w.status)}${w.byReindeer ? ' · delivered by Rudolph' : ''}
+            ${w.reading ? `<span class="pill mood">${esc(w.reading.mood)}</span>` : ''}</div>
+          <p class="text">“${esc(w.text)}”</p>
+          ${w.reading ? `<p class="muted">${esc(w.reading.parentSummary)}</p>
+            <p class="reply">${esc(w.reading.santaReply)}</p>
+            ${w.reading.drawingDescription ? `<p class="muted">Drawing: ${esc(w.reading.drawingDescription)}</p>` : ''}` : ''}
+          <div class="meta">${esc(w.brain || '')}${w.costUsd != null ? ' · $' + Number(w.costUsd).toFixed(4) : ''}</div>
+          <div class="actions">
+            ${w.hasVoice ? `<button class="btn secondary" data-replay="${w.id}">Play Santa on the station speaker</button>` : ''}
+            ${done(w) ? `<button class="btn danger" data-delete="${w.id}">Delete the letter</button>` : ''}
+          </div>
+        </div>
+        ${w.hasPhoto ? `<img src="/api/elves/wishes/${w.id}/photo" alt="Drawing from ${esc(w.childName)}" loading="lazy">` : '<span></span>'}
+      </article>`).join('') || (who()
+        ? `<p class="muted">No letters from ${esc(nameOf(who()))} yet.</p>`
+        : '<p class="muted">No letters yet. Print the QR cards and wait for the first wish!</p>');
+  }
+
+  const done = w => w.status === 'Answered' || w.status === 'Failed';
+
+  // The shopping list: one gift idea a row, ticked off as it's bought, in the letters' order: newest letter first, and
+  // within a letter as Claude listed them. A wish asked for again in a later letter is still one row for that person,
+  // in the place of the letter that first asked for it and named as the newest one puts it; ticking it ticks it in
+  // every letter it came from.
+  const itemKey = s => String(s).toLowerCase().replace(/\(.*?\)/g, ' ').replace(/^\s*(an?|the|some)\s+/, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  function renderShopping() {
+    const rows = new Map();
+    chosen().forEach((w, letter) => { // newest first, as the letters show
+      (w.reading?.giftIdeas || []).forEach((g, i) => {
+        const key = `${w.childId}|${itemKey(g.item)}`;
+        const row = rows.get(key) ?? { w, g, from: [] };
+        row.from.push({ id: w.id, i, bought: !!w.bought[i] });
+        row.place = [letter, i]; // the oldest letter that asked, as the loop goes back in time
+        rows.set(key, row);
+      });
+    });
+    const ordered = [...rows.values()].sort((a, b) => a.place[0] - b.place[0] || a.place[1] - b.place[1]);
+    $('shopping').innerHTML = ordered.map(({ w, g, from }) => `
+      <li><label>
+        <input type="checkbox" data-gifts="${esc(JSON.stringify(from.map(f => [f.id, f.i])))}" ${from.some(f => f.bought) ? 'checked' : ''}>
+        <span class="item">${esc(g.item)}</span>
+        <span class="who">${esc(w.childName)}${g.forSomeoneElse ? ' · for someone else' : ''}${from.length > 1 ? ` · in ${from.length} letters` : ''}</span>
+      </label></li>`).join('') ||
+      `<li class="empty">${who() ? `No gift ideas from ${esc(nameOf(who()))} yet.` : 'Gift ideas will appear here.'}</li>`;
+  }
+
+  // This December: how many wishes since the day the count starts (the Elves:CountFrom setting), the wish graph, and an
+  // extra wish today, for everyone or the one chosen.
+  let family = [];
+  let countFrom = '';
+  const counted = () => chosen().filter(w => w.day >= countFrom);
+  const longDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  function renderDecember() {
+    const people = who() ? family.filter(c => c.id === who()) : family;
+    const count = counted().length;
+    $('wishCount').textContent = count;
+    $('wishCountLabel').textContent = `${count === 1 ? 'wish' : 'wishes'} sent${who() ? ` by ${nameOf(who())}` : ''}` +
+      (countFrom ? ` since ${longDay(countFrom)}` : '');
+    renderWishGraph(people);
+    const buttons = people.map(c =>
+      `<button class="btn secondary" data-extra="${esc(c.id)}">Extra wish today for ${esc(c.name)}</button>`).join('');
+    if ($('childActions').dataset.for !== buttons) { $('childActions').innerHTML = buttons; $('childActions').dataset.for = buttons; }
+  }
+
+  // The wish graph: a row for each of the family and a square for each day from the count's start to 31 December,
+  // darker for more wishes that day, like a calendar of commits. Today has a red ring; days to come are paler.
+  const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let graphHtml = '';
+  function renderWishGraph(people) {
+    const now = new Date();
+    const year = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+    const start = countFrom ? new Date(countFrom + 'T12:00:00') : new Date(year, 10, 1);
+    const days = [];
+    for (let d = start; d <= new Date(year, 11, 31, 23); d.setDate(d.getDate() + 1)) days.push(isoDay(d));
+    const today = isoDay(now);
+    const counts = {};
+    for (const w of wishes) if (w.day >= days[0]) (counts[w.childId] ??= {})[w.day] = (counts[w.childId][w.day] || 0) + 1;
+    const total = id => Object.values(counts[id] || {}).reduce((a, b) => a + b, 0);
+    const plural = n => `${n} wish${n === 1 ? '' : 'es'}`;
+    // The month names sit over their first day (and over the graph's first, mid-month), in a header row of their own:
+    // one item a column, like the rows below.
+    const months = days.map((d, i) => i === 0 || d.endsWith('-01')
+      ? `<span class="wg-month">${new Date(d + 'T12:00:00').toLocaleDateString(undefined, { month: 'long' })}</span>` : '<span></span>').join('');
+    const rows = people.map(c => `<span class="wg-name">${esc(c.name)} <b>${total(c.id)}</b></span>` + days.map(d => {
+      const n = counts[c.id]?.[d] || 0;
+      const kind = `wg-cell l${Math.min(n, 3)}${d === today ? ' today' : d > today ? ' future' : ''}`;
+      return `<i class="${kind}" title="${esc(c.name)} · ${day(d)} · ${plural(n)}"></i>`;
+    }).join('')).join('');
+    const label = `Wishes a day, ${longDay(days[0])} to 31 December: ` + people.map(c => `${c.name} ${total(c.id)}`).join(', ');
+    const html = `<div class="wg" role="img" aria-label="${esc(label)}" style="--days:${days.length}">` +
+      `<span class="wg-name"></span>${months}${rows}</div>`;
+    if (html === graphHtml) return; // unchanged: keeps the scroll where it is
+    const first = !graphHtml;
+    graphHtml = html;
+    const graph = $('wishGraph');
+    graph.innerHTML = html;
+    // On a narrow screen the graph scrolls sideways: start it at today.
+    const mark = graph.querySelector('.today');
+    if (first && mark && graph.scrollWidth > graph.clientWidth) graph.scrollLeft = mark.offsetLeft - graph.clientWidth / 2;
+  }
+
+  function renderAll() {
+    renderDecember();
+    renderWishes();
+    renderShopping();
+  }
+
+  async function refresh() {
+    try {
+      const [summary, list] = await Promise.all([api('/summary').then(r => r.json()), api('/wishes').then(r => r.json())]);
+      wishes = list;
+      family = summary.children;
+      countFrom = summary.countFrom || '';
+      $('app').hidden = false;
+      renderFilter(family);
+      renderAll();
+    } catch (e) { if (e.message !== 'login') console.error(e); }
+  }
+
+  $('familyFilter').addEventListener('click', e => {
+    const b = e.target.closest('button[data-who]');
+    if (!b) return;
+    current = b.dataset.who;
+    try { localStorage.setItem(FilterKey, current); } catch { }
+    renderFilter(family);
+    renderAll();
+  });
+
+  // Printing the shopping list on its own, headed with whose list it is and the date.
+  $('printShopping').addEventListener('click', () => {
+    const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    $('printHeading').textContent = `${who() ? `For ${nameOf(who())}` : 'For the whole family'} · ${today}`;
+    document.body.classList.add('print-shopping');
+    print();
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('print-shopping'));
+
+  // Ticking a gift ticks it in every letter it came from.
+  document.addEventListener('change', async e => {
+    const box = e.target;
+    if (!box.dataset.gifts) return;
+    try {
+      for (const [id, i] of JSON.parse(box.dataset.gifts)) {
+        await api(`/wishes/${id}/gifts/${i}`, { method: 'POST', body: JSON.stringify({ bought: box.checked }) });
+        const w = wishes.find(x => x.id === id);
+        if (w) w.bought[i] = box.checked;
+      }
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-replay], button[data-delete], button[data-extra]');
+    if (!b) return;
+    try {
+      if (b.dataset.replay) await api(`/wishes/${b.dataset.replay}/replay`, { method: 'POST' });
+      if (b.dataset.delete) await remove(b);
+      if (b.dataset.extra) { await api(`/children/${b.dataset.extra}/extra-wish`, { method: 'POST' }); b.textContent = 'Granted!'; }
+    } catch (err) { if (err.message !== 'login') console.error(err); }
+  });
+
+  // Deleting a letter, after a yes: its gift ideas leave the shopping list with it, and there's no undo.
+  async function remove(b) {
+    const w = wishes.find(x => x.id === b.dataset.delete);
+    if (!w) return;
+    const gifts = (w.reading?.giftIdeas || []).length;
+    if (!confirm(`Delete ${w.childName}'s letter from ${day(w.day)}?` +
+      (gifts ? ` Its ${gifts === 1 ? 'gift idea leaves' : `${gifts} gift ideas leave`} the shopping list too, unless another letter asked for ${gifts === 1 ? 'it' : 'them'}.` : '') +
+      " This can't be undone.")) return;
+    b.disabled = true;
+    const res = await api(`/wishes/${w.id}`, { method: 'DELETE' });
+    if (!res.ok && res.status !== 404) {
+      b.disabled = false;
+      alert((await res.json().catch(() => ({}))).detail || `The letter couldn't be deleted (${res.status}).`);
+      return;
+    }
+    await refresh();
+  }
+
+  // Every 15 s while the page is showing, and at once when the phone comes back to it.
+  refresh();
+  setInterval(() => { if (!document.hidden && !$('app').hidden) refresh(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>

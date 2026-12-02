@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared message contracts between HQ and the signal box.
+       No package dependencies, so a future Unity digital twin can copy these files as-is. -->
+</Project>
