@@ -372,9 +372,9 @@ public sealed class IdleSurprises(
         var kid = cipher.KidView(DateTime.Now);
         if (!kid.On) return null;
         if (kid.Waiting.Count > 0)
-            return ("Ho ho ho! An Elf Cipher card is waiting for you at the North Pole. Ask the mail train to fetch it!", "A card is waiting!");
+            return (FixedLines.CipherWaiting.Text, "A card is waiting!");
         if (kid.Cards.Any(c => c.State == "solving"))
-            return ("Has anyone cracked today's Elf Cipher card yet? The elves can't wait to hear the answer!", "Can you crack it?");
+            return (FixedLines.CipherSolving.Text, "Can you crack it?");
         return null;
     }
 
@@ -406,13 +406,11 @@ public sealed class IdleSurprises(
                 SurpriseKind.Weather => await WeatherAsync(ct),
                 SurpriseKind.Countdown => await CountdownAsync(ct),
                 SurpriseKind.Rudolph => await SoundThenSayAsync("sleigh-flyover.wav", "Rudolph flying over",
-                    ("Look up!", "Rudolph is flying over the house!"), "Did you hear that? Rudolph is out for a practice flight!", ct),
+                    ("Look up!", "Rudolph is flying over the house!"), FixedLines.Rudolph.Text, ct),
                 SurpriseKind.Workshop => await SoundThenSayAsync("workshop.wav", "the elves' workshop",
-                    ("Elves at work", "Tap tap tap... the elves are busy in the workshop!"), "Listen! The elves are hard at work in the workshop.", ct),
+                    ("Elves at work", "Tap tap tap... the elves are busy in the workshop!"), FixedLines.Workshop.Text, ct),
                 SurpriseKind.Wave => await WaveAsync(ct),
-                SurpriseKind.WishPrompt => await SayWithBoardAsync(
-                    "Ho ho ho! Has everyone sent me today's wish? Scan your card at the mailbox, and the mail train will bring your letter to me!",
-                    ("Wish today?", "Scan your card at the mailbox!"), "a nudge to send today's wish", ct),
+                SurpriseKind.WishPrompt => await SayWithBoardAsync(FixedLines.WishNudge.Text, ("Wish today?", "Scan your card at the mailbox!"), "a nudge to send today's wish", ct),
                 SurpriseKind.Cipher => CipherNudge() is { } nudge
                     ? await SayWithBoardAsync(nudge.Spoken, ("Elf Cipher", nudge.Board), "an Elf Cipher nudge", ct)
                     : null,
@@ -556,12 +554,12 @@ public sealed class IdleSurprises(
         var day = BigDay.Name(_hq.PresentsOn);
         var words = sleeps switch
         {
-            0 => "Ho ho ho! Merry Christmas, everyone! I hope you're having a wonderful day.",
-            1 => $"Ho ho ho! Only one more sleep until {day}! The reindeer are getting ready for the big night.",
+            0 => FixedLines.BigDay.Text,
+            1 => FixedLines.OneMoreSleep(day),
             _ => $"Ho ho ho! Only {sleeps} sleeps until {day}! The elves are busy in the workshop, and the reindeer are practising their flying.",
         };
         await train.AnnounceAsync("Ho ho ho!", Calendar.Countdown(Calendar.Today, _hq.PresentsOn), 15);
-        if (!await SayAsync(words, "the countdown", ct)) return null;
+        if (!await SayLineAsync(words, "the countdown", ct)) return null;
         _countedDown = Calendar.Today;
         return "the countdown";
     }
@@ -571,7 +569,7 @@ public sealed class IdleSurprises(
         if (Sound(sound) is not { } file) return null;
         await train.AnnounceAsync(board.Top, board.Bottom, Math.Clamp(WavSeconds(file) + 6, 8, 30));
         if (!await PlayAsync([file], what, santa: false, ct)) return null;
-        await SayAsync(line, what, ct);
+        await SayLineAsync(line, what, ct);
         return what;
     }
 
@@ -579,14 +577,14 @@ public sealed class IdleSurprises(
     {
         await train.AnnounceAsync("Hello from the", "mailbox!", 8);
         await train.SendCommandAsync(TrainCommandKind.Wave);
-        await SayAsync("Ho ho ho! The mailbox is waving hello!", "the mailbox waving", ct);
+        await SayLineAsync(FixedLines.Wave.Text, "the mailbox waving", ct);
         return "the mailbox waving";
     }
 
     async Task<string?> SayWithBoardAsync(string words, (string Top, string Bottom) board, string what, CancellationToken ct)
     {
         await train.AnnounceAsync(board.Top, board.Bottom, 15);
-        return await SayAsync(words, what, ct) ? what : null;
+        return await SayLineAsync(words, what, ct) ? what : null;
     }
 
     /// <summary>The real train out for a spin: a lap, or to the other station. The signal box says no if it can't.</summary>
@@ -594,7 +592,7 @@ public sealed class IdleSurprises(
     {
         if (!SpinPossible()) return await TriviaAsync(ct);
         var trip = Random.Shared.Next(2) == 0 ? IdleTrip.Lap : IdleTrip.HalfLoop;
-        await SayAsync("All aboard! The mail train is off for a little spin.", "the train's spin", ct);
+        await SayLineAsync(FixedLines.Spin.Text, "the train's spin", ct);
         var id = Guid.NewGuid();
         _spin = id;
         await train.SpinAsync(id, trip);
@@ -602,6 +600,15 @@ public sealed class IdleSurprises(
     }
 
     // ---- Speaking and playing --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// One of Santa's fixed lines (<see cref="FixedLines"/>), when the speakers are free: its recording when there is one,
+    /// kept for next time, or else Piper's voice. False if he couldn't.
+    /// </summary>
+    async Task<bool> SayLineAsync(string line, string what, CancellationToken ct) =>
+        voice.Recording(line) is { } recording
+            ? await PlayAsync([recording], what, santa: true, ct)
+            : await SayAsync(line, what, ct);
 
     /// <summary>Santa says it, in Piper's voice (free, offline), when the speakers are free. False if he couldn't.</summary>
     async Task<bool> SayAsync(string words, string what, CancellationToken ct)

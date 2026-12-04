@@ -188,7 +188,8 @@ public sealed record GoAhead(Guid WishId);
 /// <param name="MaxSpeed">The signal box's speed cap, so the dashboard's speed slider can stop there.</param>
 /// <param name="BatteryVolts">The hub's measured battery voltage: six fresh AA or AAA cells give about 9 V.</param>
 /// <param name="ConnectedSince">When the hub connected, so the dashboard can show how long it has been.</param>
-/// <param name="LowBatteryPercent">Below this the signal box turns letters away, so the dashboard can say why.</param>
+/// <param name="LowBatteryPercent">Below this the train stays put and letters go as pretend runs, so the dashboard can
+/// say why.</param>
 /// <param name="Listening">
 /// The signal box is looking for the hub, so pressing its green button connects it. It does from start-up and after
 /// a Connect, and stops after a Disconnect.

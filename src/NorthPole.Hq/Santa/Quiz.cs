@@ -50,7 +50,7 @@ public static class QuizKinds
     public static string For(int round) => Order[round % Order.Length];
 
     /// <summary>What Santa asks in the sound round, once the music box has played.</summary>
-    public const string SongQuestion = "Which carol was the music box playing?";
+    public static readonly string SongQuestion = FixedLines.WhichCarol.Text;
 
     public static string Title(string kind, int round) => (kind, round >= Order.Length) switch
     {

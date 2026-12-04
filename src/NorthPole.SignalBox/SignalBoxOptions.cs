@@ -50,8 +50,8 @@ public sealed class TrainOptions
     public int ApproachSpeed { get; set; } = 25;
 
     /// <summary>
-    /// Reset train, and the fetch before a letter when the train isn't known to be at the mailbox, go back there at this
-    /// speed, up to MaxSpeed. The dashboard's reset dial replaces it once HQ is up. Lower it if the coaches tip on the
+    /// Reset train, and the fetch before a run, go back to the mailbox at this speed, up to MaxSpeed: before a letter
+    /// always, before a test run or an Elf Cipher card only when the train isn't known to be there. The dashboard's reset dial replaces it once HQ is up. Lower it if the coaches tip on the
     /// curves or the train overshoots the platform.
     /// </summary>
     public int ResetSpeed { get; set; } = 50;
@@ -59,7 +59,10 @@ public sealed class TrainOptions
     /// <summary>Hard cap enforced by the safety interlock, whatever anyone asks for.</summary>
     public int MaxSpeed { get; set; } = 70;
 
-    /// <summary>Refuse new mail runs below this battery level.</summary>
+    /// <summary>
+    /// Below this battery level the train stays put: letters and Elf Cipher cards go as pretend runs, and test runs and
+    /// spins are refused.
+    /// </summary>
     public int LowBatteryPercent { get; set; } = 15;
 
     /// <summary>

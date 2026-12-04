@@ -19,25 +19,15 @@ public sealed class SantaVoice(IOptions<HqOptions> options, HttpClient http, Sce
     const string TestLine = "Ho ho ho! This is Santa, checking the speaker at the North Pole. Can you hear me?";
 
     /// <summary>
-    /// What Santa says at the station when the child chose not to have the reply read out loud: kind, and about no letter
-    /// in particular. The reply itself is on the child's phone.
-    /// </summary>
-    static readonly string[] QuietLines =
-    [
-        "Ho ho ho! I've read every word of your letter, and it made me smile. My answer is waiting for you on your screen.",
-        "What a lovely letter! Thank you for writing to me. I've sent my answer back to your screen, just for you.",
-        "Ho ho ho! Your letter is safe with me at the North Pole. Have a look at your screen: my answer is there.",
-        "Thank you for your letter! The elves and I loved reading it. My reply is on your screen, ready for you.",
-    ];
-
-    /// <summary>
-    /// One of Santa's quiet lines, in his voice, for the station: spoken the first time it's needed and kept in the voice
-    /// folder. Null if Santa has no voice.
+    /// One of Santa's quiet lines (<see cref="FixedLines.Quiet"/>), for the station when the child chose not to have the
+    /// reply read out loud: its recording when there is one (a full path), or else spoken by Piper the first time it's
+    /// needed and kept in the voice folder (a file name there). Null if Santa has no voice.
     /// </summary>
     public async Task<string?> QuietLineAsync(CancellationToken ct)
     {
-        var i = Random.Shared.Next(QuietLines.Length);
-        var text = QuietLines[i];
+        var i = Random.Shared.Next(FixedLines.Quiet.Length);
+        var text = FixedLines.Quiet[i].Text;
+        if (lines.Recorded(text) is { } recorded) return recorded;
         // The text's hash in the name, so a reworded line is spoken afresh.
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)))[..8];
         var name = $"quiet-{i}-{hash}.wav";
@@ -91,6 +81,12 @@ public sealed class SantaVoice(IOptions<HqOptions> options, HttpClient http, Sce
         voiceFile is null ? null : Path.Combine(VoiceDir, Path.GetFileName(voiceFile));
 
     /// <summary>
+    /// The recording of <paramref name="line"/> when it's one of Santa's fixed lines recorded from these exact words
+    /// (<see cref="SantaLines.Recorded"/>); null when Piper must say it. A recording is never to be deleted.
+    /// </summary>
+    public string? Recording(string? line) => lines.Recorded(line);
+
+    /// <summary>
     /// Plays the arrival line or jingle (if any) and then Santa, on Santa's speakers at the station; <paramref name="what"/>
     /// is what the dashboard shows meanwhile, and <paramref name="byReindeer"/> says Rudolph brought the letter, not the
     /// train. <paramref name="arrival"/> false plays Santa alone, for lines that come with no letter, like the Elf
@@ -114,7 +110,9 @@ public sealed class SantaVoice(IOptions<HqOptions> options, HttpClient http, Sce
                 if (File.Exists(jinglePath)) files.Add(jinglePath);
             }
         }
-        if (PathOf(voiceFile) is { } path && File.Exists(path)) files.Add(path);
+        // A file in the voice folder, or one of Santa's recordings (a quiet line).
+        var path = lines.IsRecording(voiceFile) ? voiceFile : PathOf(voiceFile);
+        if (path is not null && File.Exists(path)) files.Add(path);
         return PlayAsync(files, what, ct);
     }
 

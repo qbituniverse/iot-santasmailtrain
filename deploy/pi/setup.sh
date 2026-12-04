@@ -185,7 +185,7 @@ if [[ $ROLE == hq || $ROLE == signalbox ]]; then
   echo "    and on the signal box Pi put it in /etc/northpole/signalbox.env as SignalBox__Mqtt__Password, then"
   echo "    sudo systemctl restart northpole-signalbox"
 fi
-if want hq; then echo "  - Open http://np.local/elves on your phone, then 'QR cards & LEGO plans'."; fi
+if want hq; then echo "  - Open http://np.local/elves on your phone, then 'QR cards'."; fi
 if want ears; then
   echo "  - Ask Santa: plug a microphone into the speakers' USB sound card (or set AskSanta:MicCard), then switch the"
   echo "    microphone on under Santa's voice and ears in the workshop, or press Talk to Santa there."

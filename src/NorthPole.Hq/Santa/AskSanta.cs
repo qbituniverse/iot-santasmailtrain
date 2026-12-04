@@ -55,16 +55,7 @@ public sealed partial class AskSanta(
     /// </summary>
     static readonly TimeSpan EchoSettles = TimeSpan.FromMilliseconds(700);
 
-    static readonly string[] Goodbyes =
-    [
-        "Ho ho ho! Goodbye for now, and Merry Christmas!",
-        "Bye bye! The reindeer send their love. Ho ho ho!",
-        "Goodbye! It was lovely to talk. The elves and I will be right here.",
-    ];
-
-    const string TooMany = "Ho ho ho! The elves need me in the workshop now. Let's talk again tomorrow!";
-    const string NoBrain = "Ho ho ho! I'd love to chat, but my magic radio needs the elves to look at it. Ask a grown-up to check!";
-    const string Crackling = "Oh dear, my magic radio is crackling. Let's try again in a little while!";
+    // Santa's own lines here (goodbyes, too many questions, no Claude, a crackling radio) are in FixedLines.
 
     readonly HqOptions _hq = options.Value;
     readonly AskSantaOptions _o = options.Value.AskSanta;
@@ -392,22 +383,22 @@ public sealed partial class AskSanta(
 
                 if (Goodbye().IsMatch(question) && question.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 6)
                 {
-                    var bye = Goodbyes[Random.Shared.Next(Goodbyes.Length)];
+                    var bye = FixedLines.Goodbyes[Random.Shared.Next(FixedLines.Goodbyes.Length)].Text;
                     await SayAsync(bye, ct);
                     Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, bye, Note: "goodbye"));
                     break;
                 }
                 if (QuestionsToday() >= _o.QuestionsPerDay)
                 {
-                    await SayAsync(TooMany, ct);
-                    Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, TooMany,
+                    await SayAsync(FixedLines.TooMany.Text, ct);
+                    Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, FixedLines.TooMany.Text,
                         Note: $"the day's limit of {_o.QuestionsPerDay} questions"));
                     break;
                 }
                 if (!brain.Available)
                 {
-                    await SayAsync(NoBrain, ct);
-                    Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, NoBrain, Note: "Claude is off"));
+                    await SayAsync(FixedLines.NoClaude.Text, ct);
+                    Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, FixedLines.NoClaude.Text, Note: "Claude is off"));
                     break;
                 }
 
@@ -417,14 +408,14 @@ public sealed partial class AskSanta(
                 {
                     try
                     {
-                        reply = await brain.AnswerAsync(chat.Conversation, question, speech.Say, ct);
+                        reply = await brain.AnswerAsync(chat.Conversation, question, speech.Say, line => speech.SayLine(line), ct);
                     }
                     catch (Exception ex) when (!ct.IsCancellationRequested)
                     {
                         log.LogWarning("Claude couldn't answer Santa's question: {Message}", ex.Message);
-                        _ = speech.Say(Crackling);
+                        _ = speech.SayLine(FixedLines.Crackling.Text);
                         await speech.FinishAsync();
-                        Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, Crackling, Note: $"Claude failed: {ex.Message}"));
+                        Record(new AskedQuestion(chat.Id, DateTimeOffset.Now, question, FixedLines.Crackling.Text, Note: $"Claude failed: {ex.Message}"));
                         break;
                     }
                     await speech.FinishAsync();
@@ -518,11 +509,11 @@ public sealed partial class AskSanta(
         }
     }
 
-    /// <summary>A fixed line in Piper's voice, on the speakers.</summary>
+    /// <summary>One of Santa's fixed lines on the speakers: its recording, or Piper's voice when there's none.</summary>
     async Task SayAsync(string words, CancellationToken ct)
     {
         await using var speech = new SantaSpeech(voice, speaker, log, ct, "Ask Santa");
-        _ = speech.Say(words);
+        _ = speech.SayLine(words);
         await speech.FinishAsync();
     }
 

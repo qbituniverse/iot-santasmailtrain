@@ -64,10 +64,12 @@ public sealed class SantaChat(
     public Func<string?>? QuizWhyNot { get; set; }
 
     /// <summary>
-    /// Santa answers <paramref name="heard"/>, handing each finished sentence to <paramref name="say"/> as it comes. The
-    /// question and his answer join <paramref name="chat"/>. Throws if Claude can't be reached.
+    /// Santa answers <paramref name="heard"/>, handing each finished sentence of Claude's to <paramref name="say"/> as it
+    /// comes, and any whole line of his own (<see cref="FixedLines"/>) to <paramref name="sayLine"/>. The question and his
+    /// answer join <paramref name="chat"/>. Throws if Claude can't be reached.
     /// </summary>
-    public async Task<ChatReply> AnswerAsync(ChatConversation chat, string heard, Func<string, Task> say, CancellationToken ct)
+    public async Task<ChatReply> AnswerAsync(ChatConversation chat, string heard, Func<string, Task> say,
+        Func<string, Task> sayLine, CancellationToken ct)
     {
         var client = Client ?? throw new InvalidOperationException("Santa's brain isn't Claude");
         var context = chat.Messages.Count == 0 ? Today() + "\n" : "";
@@ -101,10 +103,10 @@ public sealed class SantaChat(
             if (message.StopReason == StopReason.Refusal)
             {
                 // Never the case for a Christmas chat, but a declined answer must still sound like Santa.
-                const string Steer = "Ho ho ho! Let's talk about something Christmassy instead. What would you like to know about the North Pole?";
-                await say(Steer);
-                answer.Append(Steer);
-                chat.Messages.Add(new AssistantMessageParam { Content = Steer });
+                var steer = FixedLines.Steer.Text;
+                await sayLine(steer);
+                answer.Append(steer);
+                chat.Messages.Add(new AssistantMessageParam { Content = steer });
                 break;
             }
 

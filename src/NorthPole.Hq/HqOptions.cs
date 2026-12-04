@@ -131,8 +131,9 @@ public sealed class VoiceOptions
 
     /// <summary>
     /// The folder, inside the data directory, of Santa's fixed lines recorded once as WAV files: greeting*.wav,
-    /// arrival.wav, arrival-rudolph.wav, home.wav and speaker-test.wav (see <c>SantaLines</c>). Each one there plays in
-    /// its place; one that isn't is left out, or said by Piper as before. Empty for none.
+    /// arrival.wav, arrival-rudolph.wav, home.wav and speaker-test.wav, and every other fixed line as &lt;id&gt;.wav
+    /// listed in lines.json (see <c>SantaLines</c> and <c>FixedLines</c>). Each one there plays in its place; one that
+    /// isn't is left out, or said by Piper as before. Empty for none.
     /// </summary>
     public string? Lines { get; set; } = "lines";
 

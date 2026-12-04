@@ -68,8 +68,9 @@
             <h3 id="resetTitle">Train reset</h3>
             <details class="how"><summary>How it works</summary>
               <p class="muted">Stops whatever the train is doing and sends it forward to the mailbox, round the loop if it
-                must. The train also comes back this way before a letter when the Pi doesn't know it's at the mailbox. If the
-                Pi knows it's there already, it stays put.</p>
+                must. If the Pi knows it's there already, Reset train asks before sending it round. Before every letter the
+                train comes back this way too, the whole loop if it's at the mailbox already. Before a test run or an Elf
+                Cipher card, it comes back only when the Pi doesn't know it's at the mailbox.</p>
             </details>
             <label class="speed" for="resetSpeed">
               <span>Reset speed: back to the mailbox at <output id="resetSpeedOut" for="resetSpeed">50</output></span>

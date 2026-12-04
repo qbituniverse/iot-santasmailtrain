@@ -5,7 +5,7 @@
     python3 pair.py HUB_ADDRESS --check   only print the hub's certificate fingerprint
 
 The hub signs its own certificate, so this prints its SHA-256 fingerprint for NorthPole__House__CertificateSha256. The
-token goes to ~/northpole-dirigera/token (mode 600) and is never printed; README's "IKEA smart lights" shows how to put
+token goes to ~/northpole-dirigera/token (mode 600) and is never printed; docs/extras.md's "IKEA smart lights" shows how to put
 it in hq.env. With a token already there, it skips pairing and lists the devices again, into
 ~/northpole-dirigera/devices.json too. It needs nothing beyond Python's own library.
 """

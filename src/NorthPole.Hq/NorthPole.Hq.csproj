@@ -12,7 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The train's own sounds ship with HQ; make-santa-train.py, which makes them, stays in the repo. -->
+    <!-- HQ's sounds ship with it: the train's, the carols and the chimes. make-train-sounds.py and
+         make-surprise-sounds.py, which make them, stay in the repo. -->
     <None Update="sounds\*.wav" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Pairs the Pi with an IKEA DIRIGERA hub for the house lights, once: python3 House/pair.py HUB_ADDRESS. -->
     <None Update="House\pair.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

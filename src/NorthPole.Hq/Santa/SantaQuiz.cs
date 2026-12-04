@@ -57,9 +57,6 @@ public sealed class SantaQuiz(
         "Correct! The elves are cheering!", "That's right! What a clever team!",
     ];
 
-    static readonly string[] TimesUp = ["Time's up! What's your answer?", "The music's stopped! What's your answer?",
-        "What do you think, team? What's your answer?"];
-
     readonly HqOptions _hq = options.Value;
     readonly QuizOptions _o = options.Value.Quiz;
     readonly Lock _lock = new();
@@ -490,12 +487,12 @@ public sealed class SantaQuiz(
             for (var r = 0; r < run.Quiz.Rounds.Count; r++)
             {
                 var round = run.Quiz.Rounds[r];
-                if (r > 0) await LapAsync(run, $"Here comes round {Words(r + 1)}, on the mail train! All aboard!",
+                if (r > 0) await LapAsync(run, FixedLines.NextRound(r + 1),
                     ($"Round {r + 1}", "is on its way!"), ct);
                 run.Round = r;
                 run.State = "round";
                 await AnnounceAsync($"Round {r + 1} of {run.Quiz.Rounds.Count}", round.Title, 12);
-                await SayAsync($"Round {Words(r + 1)}: {round.Title}! {round.Intro}", ct);
+                await SayAsync($"Round {FixedLines.Words(r + 1)}: {round.Title}! {round.Intro}", ct);
                 for (var i = 0; i < round.Questions.Count; i++)
                 {
                     await SettleOwedAsync(run, ct);
@@ -503,8 +500,7 @@ public sealed class SantaQuiz(
                     if (run.Silent >= MostSilent)
                     {
                         run.EndedBecause = $"nobody answered {MostSilent} questions in a row";
-                        await SayAsync("Hello? Is anybody there? Let's stop the quiz here. Come back and play again soon! " +
-                            "Ho ho ho!", ct);
+                        await SayAsync(FixedLines.AnybodyThere.Text, ct);
                         return;
                     }
                 }
@@ -532,9 +528,7 @@ public sealed class SantaQuiz(
         run.State = "intro";
         await AnnounceAsync("Santa's Quiz!", "Get ready, team!", 25);
         await PlayAsync("quiz-fanfare.wav", "the quiz's fanfare", ct);
-        await SayAsync("Ho ho ho! Welcome to Santa's quiz! You all play together, as one team. I'll ask a question, then " +
-            "the music box plays while you talk it over. When the music stops, wait for the bells, and say your answer " +
-            "out loud. Every right answer wins a snowflake, and each round ends with a bonus question for two. Let's begin!", ct);
+        await SayAsync(FixedLines.QuizWelcome.Text, ct);
     }
 
     /// <summary>One question, from asking it to its answer: two goes, with a hint between, and never a fail.</summary>
@@ -566,13 +560,14 @@ public sealed class SantaQuiz(
                     await ThinkAsync(run, step.Token);
                     pose = false;
                 }
-                var heard = await AnswerAsync(run, second ? "Have another go! What's your answer?" : Pick(TimesUp), step.Token);
+                var heard = await AnswerAsync(run, second ? FixedLines.AnotherGo.Text : Pick(FixedLines.TimesUp).Text, step.Token);
                 if (heard is null)
                 {
                     if (!second)
                     {
                         second = true;
-                        await SayAsync($"I didn't hear an answer. Here's a hint: {q.Hint} Have another go!", step.Token);
+                        // No "Have another go!" here: the quiz says it next, in its own line (FixedLines.AnotherGo).
+                        await SayAsync($"I didn't hear an answer. Here's a hint: {q.Hint}", step.Token);
                         continue;
                     }
                     outcome = "answer given";
@@ -590,7 +585,7 @@ public sealed class SantaQuiz(
                 if (shortly && QuizText.Again().IsMatch(heard))
                 {
                     run.Verdict = "say it again";
-                    await SayAsync("Of course! Here it is again.", step.Token);
+                    await SayAsync(FixedLines.Again.Text, step.Token);
                     pose = true;
                     continue;
                 }
@@ -623,7 +618,7 @@ public sealed class SantaQuiz(
                 {
                     second = true;
                     var lead = say ?? (verdict == "unclear" ? "Hmm, I didn't quite catch that." : "Ooh, not quite!");
-                    await SayAsync($"{lead} Here's a hint: {q.Hint} Have another go!", step.Token);
+                    await SayAsync($"{lead} Here's a hint: {q.Hint}", step.Token); // "Have another go!" follows
                     continue;
                 }
                 outcome = "answer given";
@@ -677,7 +672,7 @@ public sealed class SantaQuiz(
     {
         run.State = "asking";
         var label = q.Bonus ? "Bonus question!" : $"Question {number}";
-        var lead = q.Bonus ? "And now the bonus question, for two snowflakes!" : $"Question {Words(number)}.";
+        var lead = q.Bonus ? FixedLines.BonusLead : FixedLines.QuestionLead(number);
         if (q.Song is { } title)
         {
             var file = surprises.Songs().FirstOrDefault(s => s.Title == title).File;
@@ -685,7 +680,7 @@ public sealed class SantaQuiz(
             try
             {
                 await AnnounceAsync(label, "Name that carol!", 30);
-                await SayAsync($"{lead} Listen to the music box.", ct);
+                await SayAsync(FixedLines.MusicBox(lead), ct);
                 run.State = "song";
                 await PlayFilesAsync([clip], "the quiz's carol", ct);
             }
@@ -778,8 +773,7 @@ public sealed class SantaQuiz(
             SaveProgress(run);
         }
         log.LogInformation("Quiz: an elf said the last answer was right after all");
-        await SayAsync($"Wait a moment! The elves say your answer was right after all! " +
-            $"{(owed.Bonus ? "That's two more snowflakes" : "That's one more snowflake")}. Ho ho ho!", ct);
+        await SayAsync(FixedLines.RightAfterAll(owed.Bonus), ct);
     }
 
     async Task FinaleAsync(Run run, CancellationToken ct)
@@ -798,9 +792,9 @@ public sealed class SantaQuiz(
             : "Thank you for playing! Every snowflake makes the North Pole sparkle.";
         await SayAsync($"That's the end of Santa's quiz! You won {n} {(n == 1 ? "snowflake" : "snowflakes")} out of " +
             $"{run.Most}. {(best ? "That's your best quiz yet! " : "")}{praise}", ct);
-        if (_o.Laps) await LapAsync(run, "Time for a victory lap on the mail train!", ("Victory lap!", $"{n} snowflakes!"), ct);
+        if (_o.Laps) await LapAsync(run, FixedLines.VictoryLap.Text, ("Victory lap!", $"{n} snowflakes!"), ct);
         run.State = "song";
-        await SayAsync("Merry Christmas, quiz team! Here's a carol to end with. Ho ho ho!", ct);
+        await SayAsync(FixedLines.CarolToEnd.Text, ct);
         var songs = surprises.Songs();
         if (songs.Count > 0) await surprises.PlaySongAsync(songs[Random.Shared.Next(songs.Count)].File, ct);
     }
@@ -859,7 +853,7 @@ public sealed class SantaQuiz(
             await StopListeningAsync();
             await train.SendCommandAsync(TrainCommandKind.Flag, seconds: 0);
             if (run.EndedBecause == ElfEnded && !_stopping.IsCancellationRequested)
-                await SayAsync("Let's stop the quiz there. Thank you for playing, team! Ho ho ho!", _stopping);
+                await SayAsync(FixedLines.Stopped.Text, _stopping);
         }
         catch (Exception ex) when (!_stopping.IsCancellationRequested)
         {
@@ -897,14 +891,15 @@ public sealed class SantaQuiz(
 
     // ---- Speaking and playing --------------------------------------------------------------------------------------
 
-    /// <summary>Santa says it in Piper's voice, a sentence at a time.</summary>
+    /// <summary>
+    /// Santa says it: from its recording when it's one of his fixed lines, matched whole before any split; otherwise in
+    /// Piper's voice, a sentence at a time.
+    /// </summary>
     async Task SayAsync(string words, CancellationToken ct)
     {
         await using (var speech = new SantaSpeech(voice, speaker, log, ct, "Santa's quiz"))
         {
-            var splitter = new SentenceSplitter();
-            foreach (var sentence in splitter.Add(words.Trim() + " ")) await speech.Say(sentence);
-            if (splitter.Flush() is { } rest) await speech.Say(rest);
+            await speech.SayLine(words, bySentence: true);
             await speech.FinishAsync();
         }
         ct.ThrowIfCancellationRequested();
@@ -937,13 +932,7 @@ public sealed class SantaQuiz(
     static string? Sound(string name) =>
         Path.Combine(AppContext.BaseDirectory, "sounds", name) is var path && System.IO.File.Exists(path) ? path : null;
 
-    static string Pick(string[] lines) => lines[Random.Shared.Next(lines.Length)];
-
-    static string Words(int n) => n switch
-    {
-        1 => "one", 2 => "two", 3 => "three", 4 => "four", 5 => "five", 6 => "six", 7 => "seven", 8 => "eight",
-        9 => "nine", _ => n.ToString(System.Globalization.CultureInfo.InvariantCulture),
-    };
+    static T Pick<T>(T[] lines) => lines[Random.Shared.Next(lines.Length)];
 
     // ---- Saved -----------------------------------------------------------------------------------------------------
 
