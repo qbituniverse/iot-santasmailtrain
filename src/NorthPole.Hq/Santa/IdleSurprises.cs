@@ -12,8 +12,9 @@ namespace NorthPole.Hq.Santa;
 public enum SurpriseKind { Board, Music, Trivia, Weather, Countdown, Rudolph, Workshop, Wave, WishPrompt, Cipher, Spin }
 
 /// <summary>
-/// Idle surprises, switched on and off on the dashboard. While nothing else is happening, and only in the day
-/// (<see cref="SurprisesOptions"/>): every few minutes a line on the station board on its own, and every half hour or so
+/// Idle surprises, switched on and off on the dashboard. While nothing else is happening, and only in their hours
+/// (<see cref="SurprisesOptions"/>, or the dashboard's), or at any hour with their "All day (24h)" switch, but never in
+/// sleep mode: every few minutes a line on the station board on its own, and every half hour or so
 /// something on Santa's speakers, always with a line on the board too: a carol, a joke, fact or riddle, the weather at
 /// the North Pole and at home, the countdown, Rudolph flying over, the elves' workshop, the mailbox waving, a nudge to
 /// send today's wish or crack the Elf Cipher, or the train out for a spin. A letter, a run or anyone else on the speakers
@@ -48,6 +49,12 @@ public sealed class IdleSurprises(
     string File => Path.Combine(Path.GetFullPath(_hq.DataDirectory), "surprises.json");
 
     public bool Enabled => Current.Enabled;
+
+    /// <summary>
+    /// The "All day (24h)" switch: the surprises run at any hour, through the night too, except in sleep mode; From and To
+    /// wait, kept, until it's switched off. Saved on its own, so it matters only while the surprises are on.
+    /// </summary>
+    public bool AllDay => Current.AllDay;
 
     /// <summary>The hours, HH:mm: the dashboard's, or else the settings'.</summary>
     public string From => Current.From ?? _o.From;
@@ -105,6 +112,18 @@ public sealed class IdleSurprises(
         }
         log.LogInformation("Idle surprises {State} from the dashboard", on ? "on" : "off");
         if (!on) Interrupt();
+    }
+
+    /// <summary>The dashboard's 24h switch: on, the surprises run at any hour; off, between From and To again.</summary>
+    public void SetAllDay(bool on)
+    {
+        lock (_lock)
+        {
+            Save(Current with { AllDay = on });
+            Plan(DateTime.Now);
+        }
+        log.LogInformation("Idle surprises' 24h switch {State} from the dashboard: {Hours}", on ? "on" : "off",
+            on ? "at any hour, except in sleep mode" : $"from {From} to {To}");
     }
 
     /// <summary>The dashboard's hours, HH:mm. Null if they're fine, else what's wrong with them.</summary>
@@ -171,7 +190,7 @@ public sealed class IdleSurprises(
         }
     }
 
-    /// <summary>For the dashboard: on or off, the hours, and when the next ones are due.</summary>
+    /// <summary>For the dashboard: on or off, the hours or 24h, and when the next ones are due.</summary>
     public object View()
     {
         var now = DateTime.Now;
@@ -182,6 +201,7 @@ public sealed class IdleSurprises(
                 enabled = Current.Enabled,
                 from = From,
                 to = To,
+                allDay = Current.AllDay,
                 inHours = InHours(now),
                 asleep = sleep.Asleep,
                 nextBoard = Current.Enabled && InHours(now) ? (DateTime?)Later(_nextBoard) : null,
@@ -207,7 +227,7 @@ public sealed class IdleSurprises(
     /// </summary>
     public async Task<string?> TryAsync(SurpriseKind? kind, CancellationToken ct)
     {
-        if (sleep.Asleep) return $"The North Pole is asleep: sleep mode is on until {sleep.To}";
+        if (sleep.Asleep) return $"The North Pole is asleep: sleep mode is on {sleep.UntilText}";
         if (BusyWhy() is { } busy) return busy;
         // With the speakers switched off, only the board can surprise anyone.
         if (speaker.Off && kind is not (null or SurpriseKind.Board)) return "Santa's speakers are switched off: switch them on first";
@@ -311,8 +331,10 @@ public sealed class IdleSurprises(
         return null;
     }
 
+    /// <summary>In their hours, or at any hour with the 24h switch on. Sleep mode is checked on its own.</summary>
     bool InHours(DateTime now)
     {
+        if (Current.AllDay) return true;
         var from = Time(From, new TimeOnly(8, 0));
         var to = Time(To, new TimeOnly(20, 0));
         var t = TimeOnly.FromDateTime(now);
@@ -735,5 +757,6 @@ public sealed class IdleSurprises(
 
     /// <param name="From">The dashboard's hours, HH:mm; null keeps the settings' (Surprises:From and Surprises:To).</param>
     /// <param name="Home">The dashboard's town for the weather report; null keeps the settings' home.</param>
-    sealed record Saved(bool Enabled, string? From = null, string? To = null, HomePlace? Home = null);
+    /// <param name="AllDay">The 24h switch: at any hour, except in sleep mode. Off in a file saved before it existed.</param>
+    sealed record Saved(bool Enabled, string? From = null, string? To = null, HomePlace? Home = null, bool AllDay = false);
 }

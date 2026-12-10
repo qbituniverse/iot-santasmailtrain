@@ -280,7 +280,7 @@ public sealed record TrainCommand(TrainCommandKind Kind, int? Speed = null, bool
 /// own Train:ResetSpeed.</param>
 /// <param name="Sleep">Sleep mode, from the workshop's Power and night: the station goes quiet, and lets the hub and the
 /// Bluetooth radio go (unless <paramref name="KeepTrain"/>), until it's false again.</param>
-/// <param name="SleepUntil">While asleep, when the station wakes, as HH:mm, for the station board.</param>
+/// <param name="SleepUntil">While asleep, when the station wakes, as HH:mm, for the station board; null in a 24h sleep.</param>
 /// <param name="Listen">The dashboard's "Listen for the train" switch: on, the signal box looks for the hub and keeps it;
 /// off, it lets the hub go and stops looking, through restarts and the night, until it's switched back on.</param>
 /// <param name="KeepTrain">Sleep mode's "Keep the train connected" switch: on, sleep mode keeps the hub connected with
@@ -293,9 +293,11 @@ public sealed record TrainCommand(TrainCommandKind Kind, int? Speed = null, bool
 /// hub stays connected. 0 never; null keeps the signal box's own Train:LowPowerMinutes.</param>
 /// <param name="LowPowerHeadlights">Low power, and a kept night, switch the headlights off (about 25 mA).</param>
 /// <param name="LowPowerStatusLight">Low power, and a kept night, switch the light on the hub itself off (about 3 mA).</param>
+/// <param name="SleepAllDay">While asleep, sleep mode's "All day (24h)" switch is on: the station sleeps until it's switched
+/// off, with no wake time, so the board says "Sleeping all day". False from an HQ that doesn't know it.</param>
 public sealed record TrainSettings(int IdleMinutes, int? RunSpeed = null, PresentsOn PresentsOn = PresentsOn.ChristmasDay,
     int? ResetSpeed = null, bool Sleep = false, string? SleepUntil = null, bool Listen = true, bool KeepTrain = false,
-    int? LowPowerMinutes = null, bool LowPowerHeadlights = true, bool LowPowerStatusLight = true);
+    int? LowPowerMinutes = null, bool LowPowerHeadlights = true, bool LowPowerStatusLight = true, bool SleepAllDay = false);
 
 /// <param name="Line">At most 16 characters for the station board's idle lines; null for none.</param>
 public sealed record BoardNotice(string? Line);

@@ -247,7 +247,7 @@ textarea:focus { border-color: var(--gold); outline: none; }
   --ok-soft: #f1f7f3;       /* the quiz going on now, the shopping list's gifts */
   --ok-soft-edge: #d8e6dc;
   --ink-2: #4f4741;         /* a switch's hint, Santa's reply */
-  --accent: var(--pine-2);  /* switches, dials and the Ask Santa band */
+  --accent: var(--pine-2);  /* switches and dials */
   --go: var(--pine-2);
   --go-hover: var(--pine);
   --link: var(--pine);      /* How it works, and folds to open */
@@ -425,6 +425,9 @@ select.filter { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px s
 .hours label { display: inline-flex; align-items: center; gap: 6px; }
 .hours input[type="time"], .town input { font: inherit; font-size: 15px; padding: 6px 8px; border: 1px solid var(--field-edge);
   border-radius: 10px; background: var(--field); color: inherit; min-height: 40px; }
+/* While a 24h switch is on, its From and To wait, greyed out, with their times kept. */
+.hours:has(input:disabled) { color: var(--muted); }
+.hours input[type="time"]:disabled { opacity: .5; cursor: not-allowed; }
 .town { display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
 .town .row { display: flex; gap: 8px; }
 .town input { flex: 1 1 auto; min-width: 0; }
@@ -478,8 +481,8 @@ select.filter { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px s
   .dot { width: 7px; height: 7px; }
   .tile-v { font-size: 12.5px; }
 }
-/* The day bar: sleep mode's, Ask Santa's and the idle surprises' hours across the 24 hours of the day, a red line for
-   now. Each name opens its drawer. */
+/* The day bar: sleep mode's and the idle surprises' hours across the 24 hours of the day, a red line for now. Each name
+   opens its drawer. */
 .day { display: grid; grid-template-columns: 84px minmax(0, 1fr) 92px; gap: 6px 12px; align-items: center;
   margin: 6px 0 4px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--edge); border-radius: 14px;
   font-size: 13px; }
@@ -490,7 +493,6 @@ select.filter { font: inherit; font-size: 14px; padding: 5px 10px; border: 1px s
 .track { position: relative; height: 10px; border-radius: 5px; background: var(--track); }
 .band { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
 .band.sleep { background: var(--band-sleep); }
-.band.ears { background: var(--accent); }
 .band.fun { background: var(--gold); }
 .now { position: absolute; top: -4px; bottom: -4px; left: var(--now, 0); width: 2px; margin-left: -1px;
   background: var(--berry); }

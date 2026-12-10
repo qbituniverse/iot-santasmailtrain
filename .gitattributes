@@ -11,6 +11,7 @@
 *.sln     text eol=crlf
 
 *.png binary
+*.ico binary
 *.jpg binary
 *.wav binary
 *.onnx binary

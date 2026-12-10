@@ -68,9 +68,10 @@
         : '<span class="pill">Not listening</span>';
       const sleepsIn = awake && s.sleepAt ? Math.max(1, Math.ceil((Date.parse(s.sleepAt) - now) / 60000)) : null;
       const dry = s.dryRun && !quiet;
-      // Sleep mode: HQ says until when; the signal box says it's done.
+      // Sleep mode: HQ says until when, or all day (24h); the signal box says it's done.
       const sleeping = !quiet && (s.sleeping || t.sleep?.asleep);
-      const until = t.sleep?.until ? ` until ${esc(t.sleep.until)}` : '';
+      const allDay = !!t.sleep?.allDay;
+      const until = allDay ? ' all day' : t.sleep?.until ? ` until ${esc(t.sleep.until)}` : '';
       // Kept connected through the night (the switch under Power and night), or let go.
       const kept = !!t.sleep?.keepTrain;
       const hint = quiet ? ''
@@ -79,7 +80,8 @@
               : s.listening ? 'the train is kept connected, but its hub is off just now: press its green button'
               : 'the train is kept connected, but Listen for the train is off')
             : 'the hub is let go, the Bluetooth radio is off') +
-          ', the board says when it wakes, and letters wait for the morning.' + (hasTestRun ? ' Turn sleep mode off under Power and night to wake it now.' : '')
+          (allDay ? ', the board says so, and letters wait until it wakes.' : ', the board says when it wakes, and letters wait for the morning.') +
+          (hasTestRun ? ` Turn sleep mode${allDay ? ' or its 24h switch' : ''} off under Power and night to wake it now.` : '')
         // The dry run: a pretend train, the real station, and a grown-up playing the sensors.
         : dry ? (awake ? 'The train is pretend; the flag, signal and station board are real. Play the sensors within 60 s ' +
             'each: your hand at the North Pole sensor, then the magnet at the mailbox contact for home.' +
@@ -127,6 +129,7 @@
     function renderDriver(s, sleep, listenSaved) {
       state = s;
       const sleeping = !!(s?.sleeping || sleep?.asleep);
+      const rests = sleep?.allDay ? "the train rests until it's switched off" : 'the train rests until the morning';
       const awake = !!s?.hubConnected && !sleeping;
       const busy = !!s?.busy, testing = !!s?.testRun, dry = !!s?.dryRun, driving = !!s?.driving;
       const canDrive = awake && driving && !busy;
@@ -157,7 +160,7 @@
           listen.checked = s && !sleeping ? !!(s.listening || s.hubConnected) : listenSaved !== false;
         listen.disabled = !s || sleeping;
         $('listenHint').textContent = !s ? 'The signal box isn\'t answering'
-          : sleeping ? 'Sleep mode: the train rests until the morning'
+          : sleeping ? `Sleep mode: ${rests}`
           : !listen.checked ? 'Off: the Pi isn\'t looking for the train'
           : awake ? 'On: the train is connected'
           : s.asleep ? 'On: the train is switched off, and its green button wakes it'
@@ -189,7 +192,7 @@
         dryStop.disabled = !s || busy;
       }
       $('driverNote').textContent = !s ? 'The signal box isn\'t answering.'
-        : sleeping ? 'Sleep mode: the train rests until the morning.'
+        : sleeping ? `Sleep mode: ${rests}.`
         : !awake ? (s.listening ? 'Press the hub\'s green button first.' : 'Switch on Listen for the train first.')
         : dry ? 'A dry run is on: stop it to drive.'
         : testing ? 'A test run is going round: stop it to drive.'
