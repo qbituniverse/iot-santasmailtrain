@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -177,11 +177,19 @@
                 below), the board says "Sleep mode" and when the station wakes, the signal and the flag rest, Santa's
                 speakers are turned down, and there are no surprises and no calls to Claude. The children's pages say the
                 North Pole is asleep. A letter on its way finishes first.</p>
+              <p class="muted">With All day (24h) on, the station sleeps at any hour instead, until 24h or sleep mode is
+                switched off. From and To wait, greyed out and kept, until 24h goes off. Nothing names a wake time then:
+                the board says "Sleeping all day".</p>
             </details>
             <label class="toggle" for="sleepSwitch">
               <input type="checkbox" id="sleepSwitch" role="switch" disabled>
               <span class="track" aria-hidden="true"><span class="knob"></span></span>
               <span class="words"><span class="title">Sleep mode</span><span class="hint" id="sleepSwitchHint">Checking…</span></span>
+            </label>
+            <label class="toggle" for="sleepAllDay">
+              <input type="checkbox" id="sleepAllDay" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">All day (24h)</span><span class="hint" id="sleepAllDayHint">Checking…</span></span>
             </label>
             <div class="hours" role="group" aria-label="Sleep mode's hours">
               <label>From <input type="time" id="sleepFrom" value="21:00" required></label>
@@ -253,12 +261,19 @@
                 few minutes, and about every half hour something on Santa's speakers too, such as a carol, a joke, the
                 weather or the train out for a spin, with a carol or Christmas song in between. A letter always comes
                 first.</p>
+              <p class="muted">With All day (24h) on, they run at any hour, through the night too, except in sleep mode.
+                The hours below wait, greyed out and kept, until 24h goes off.</p>
             </details>
             <div id="surprisesStatus" class="muted"></div>
             <label class="toggle" for="surprisesSwitch">
               <input type="checkbox" id="surprisesSwitch" role="switch" disabled>
               <span class="track" aria-hidden="true"><span class="knob"></span></span>
               <span class="words"><span class="title">Idle surprises</span><span class="hint" id="surprisesSwitchHint">Checking…</span></span>
+            </label>
+            <label class="toggle" for="surprisesAllDay">
+              <input type="checkbox" id="surprisesAllDay" role="switch" disabled>
+              <span class="track" aria-hidden="true"><span class="knob"></span></span>
+              <span class="words"><span class="title">All day (24h)</span><span class="hint" id="surprisesAllDayHint">Checking…</span></span>
             </label>
             <div class="hours" role="group" aria-label="The idle surprises' hours">
               <label>From <input type="time" id="surprisesFrom" value="08:00" required></label>
@@ -330,10 +345,11 @@
             <h3 id="micTitle">Microphone</h3>
             <div class="pills" id="micPills"><span class="pill">Checking…</span></div>
             <details class="how"><summary>How it works</summary>
-              <p class="muted">Ask Santa: say "Hello Santa" at the station, between the hours below, and ask him anything
-                about Christmas. The flag goes up while he listens, and he keeps listening a few seconds after each answer.
-                The sound stays on the Pi: only the words go to Claude. Talk to Santa starts a chat from here, whatever the
-                switch and the hours.</p>
+              <p class="muted">Ask Santa: say "Hello Santa" at the station while the switch is on, and ask him anything
+                about Christmas. He listens whenever the station is free: not in sleep mode, with the speakers off, or
+                while a letter is on its way. The flag goes up while he listens, and he keeps listening a few seconds after
+                each answer. The sound stays on the Pi: only the words go to Claude. Talk to Santa starts a chat from here,
+                whatever the switch.</p>
             </details>
             <div id="micStatus" class="muted"></div>
             <label class="toggle" for="micSwitch">
@@ -341,11 +357,6 @@
               <span class="track" aria-hidden="true"><span class="knob"></span></span>
               <span class="words"><span class="title">Microphone</span><span class="hint" id="micSwitchHint">Checking…</span></span>
             </label>
-            <div class="hours" role="group" aria-label="The microphone's hours">
-              <label>From <input type="time" id="micFrom" value="08:00" required></label>
-              <label>To <input type="time" id="micTo" value="20:00" required></label>
-            </div>
-            <p class="muted" id="micHoursNote" role="status"></p>
             <div class="actions">
               <button class="btn go" id="talkToSanta">Talk to Santa</button>
               <button class="btn secondary" id="endChat" hidden>End chat</button>
@@ -601,8 +612,8 @@
   }
 
   // The workshop at a glance: the tiles at the top, a line each; the pills on each drawer's bar, so that a closed drawer
-  // still says how its part is doing; and the day bar, with sleep mode's, Ask Santa's and the idle surprises' hours
-  // across the day. All drawn again from the latest of everything whenever any of it comes in.
+  // still says how its part is doing; and the day bar, with sleep mode's and the idle surprises' hours across the day.
+  // All drawn again from the latest of everything whenever any of it comes in.
   const glance = {};
   const pill = (text, kind) => `<span class="pill${kind ? ' ' + kind : ''}">${esc(text)}</span>`;
   const drawn = new Map(); // what each bar and tile shows now, so that an unchanged one isn't redrawn
@@ -612,11 +623,13 @@
     if (state) el.closest('.tile').dataset.state = state;
   }
   const tile = (id, state, text) => show(id, esc(text), state);
-  // A time of day as a share of the day, and an hours' band on the day bar, in two when it runs over midnight.
+  // A time of day as a share of the day, and an hours' band on the day bar, in two when it runs over midnight. A part
+  // switched to all day (24h) fills its lane.
   const dayPercent = hhmm => { const [h, m] = String(hhmm).split(':').map(Number); return (h * 60 + m) / 14.4; };
-  const bands = (from, to) => {
+  const bands = (from, to, allDay) => {
     const a = dayPercent(from), b = dayPercent(to);
-    return (a <= b ? [[a, b - a]] : [[a, 100 - a], [0, b]]).map(([left, width]) => [left.toFixed(2), width.toFixed(2)]);
+    return (allDay ? [[0, 100]] : a <= b ? [[a, b - a]] : [[a, 100 - a], [0, b]])
+      .map(([left, width]) => [left.toFixed(2), width.toFixed(2)]);
   };
   const trainWhere = { Home: 'At the mailbox', NorthPole: 'At the North Pole', Unknown: 'Somewhere on the line' };
 
@@ -659,11 +672,14 @@
       if (lp) pills.push(+lp.minutes === 0 ? pill('No low power') : s?.lowPowerSince ? pill('In low power', 'ok')
         : pill(`Low power after ${lp.minutes} min`));
       if (sl) {
-        pills.push(!sl.enabled ? pill('Sleep mode off') : sl.asleep ? pill(`Asleep until ${sl.to}`, 'warn')
-          : sl.waiting ? pill(`Going to sleep once ${sl.waiting} ends`, 'warn') : pill(`Sleeps ${sl.from}–${sl.to}`, 'ok'));
+        pills.push(!sl.enabled ? pill('Sleep mode off')
+          : sl.asleep ? pill(sl.allDay ? 'Asleep all day (24h)' : `Asleep until ${sl.to}`, 'warn')
+          : sl.waiting ? pill(`Going to sleep once ${sl.waiting} ends`, 'warn')
+          : pill(sl.allDay ? 'Sleeps all day (24h)' : `Sleeps ${sl.from}–${sl.to}`, 'ok'));
         if (sl.enabled) pills.push(pill(sl.keepTrain ? 'Train kept connected at night' : 'Train let go at night'));
         tile('tileSleep', !sl.enabled ? 'off' : sl.asleep || sl.waiting ? 'warn' : 'ok',
-          !sl.enabled ? 'Off' : sl.asleep ? `Asleep till ${sl.to}` : sl.waiting ? 'Going to sleep' : `From ${sl.from}`);
+          !sl.enabled ? 'Off' : sl.asleep ? (sl.allDay ? 'Asleep all day' : `Asleep till ${sl.to}`)
+          : sl.waiting ? 'Going to sleep' : sl.allDay ? 'All day' : `From ${sl.from}`);
       }
       show('sumPower', pills.join(''));
     }
@@ -713,7 +729,8 @@
           : su.playing ? ['ok', 'Playing now', 'A surprise is playing']
           : !su.inHours ? ['off', `Quiet till ${su.from}`, `Surprises quiet until ${su.from}`]
           : su.speakersOff ? ['warn', 'Board only', 'Surprises on the board only']
-          : ['ok', su.nextSpeak ? `Next ${clockText(su.nextSpeak)}` : 'On', `Surprises on till ${su.to}`];
+          : ['ok', su.nextSpeak ? `Next ${clockText(su.nextSpeak)}` : su.allDay ? 'All day' : 'On',
+            su.allDay ? 'Surprises on all day' : `Surprises on till ${su.to}`];
         tile('tileSurprises', state, text);
         pills.push(pill(long, state === 'off' ? '' : state));
         if (state === 'ok' && su.nextSpeak && !su.playing) pills.push(pill(`Next about ${clockText(su.nextSpeak)}`));
@@ -751,14 +768,15 @@
       tickPi();
     }
 
-    // The day bar: a lane each for sleep mode, Ask Santa and the idle surprises, and a red line for now on the Pi's clock.
-    const lanes = [['Sleep', 'dPower', sl, 'sleep'], ['Ask Santa', 'dVoice', a, 'ears'], ['Surprises', 'dFun', su, 'fun']].filter(l => l[2]);
+    // The day bar: a lane each for sleep mode and the idle surprises, and a red line for now on the Pi's clock. The
+    // microphone has no hours, so no lane: the Voice tile says whether Santa is listening.
+    const lanes = [['Sleep', 'dPower', sl, 'sleep'], ['Surprises', 'dFun', su, 'fun']].filter(l => l[2]);
     if (lanes.length) {
       show('dayBar', lanes.map(([name, drawer, v, kind]) =>
         `<button type="button" class="lane-name" data-open="${drawer}">${name}</button>` +
-        `<span class="track" aria-hidden="true">${v.enabled ? bands(v.from, v.to).map(([left, width]) =>
+        `<span class="track" aria-hidden="true">${v.enabled ? bands(v.from, v.to, v.allDay).map(([left, width]) =>
           `<span class="band ${kind}" style="left:${left}%;width:${width}%"></span>`).join('') : ''}<i class="now"></i></span>` +
-        `<span class="lane-hours">${v.enabled ? `${esc(v.from)}–${esc(v.to)}` : 'Off'}</span>`).join('') +
+        `<span class="lane-hours">${!v.enabled ? 'Off' : v.allDay ? '24h' : `${esc(v.from)}–${esc(v.to)}`}</span>`).join('') +
         '<span></span><span class="day-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span>' +
         '<span>24</span></span><span></span>');
       const now = new Date(t?.now ?? Date.now());
@@ -914,8 +932,14 @@
     const t = $('surprisesSwitch');
     t.disabled = false;
     t.checked = s.enabled;
-    $('surprisesSwitchHint').textContent = s.enabled ? `On, from ${s.from} to ${s.to}` : 'Off';
+    $('surprisesSwitchHint').textContent = !s.enabled ? 'Off' : s.allDay ? 'On, all day and night (24h)' : `On, from ${s.from} to ${s.to}`;
+    const d = $('surprisesAllDay');
+    d.disabled = false;
+    d.checked = !!s.allDay;
+    $('surprisesAllDayHint').textContent = s.allDay ? 'On: all day and night, except in sleep mode' : `Off: only from ${s.from} to ${s.to}`;
+    hoursWait('surprisesFrom', 'surprisesTo', s.allDay);
     const pills = [s.enabled ? '<span class="pill ok">On</span>' : '<span class="pill">Off</span>'];
+    if (s.enabled && s.allDay) pills.push('<span class="pill">All day (24h)</span>');
     if (s.asleep) pills.push('<span class="pill warn">Sleep mode</span>');
     else if (s.enabled && !s.inHours) pills.push(`<span class="pill">Quiet until ${esc(s.from)}</span>`);
     if (s.playing) pills.push('<span class="pill">Playing now</span>');
@@ -941,6 +965,11 @@
     const input = $(id);
     if (value && document.activeElement !== input) input.value = value;
   }
+  // While a 24h switch is on, its From and To wait, greyed out, with their times kept for when it goes off.
+  function hoursWait(fromId, toId, waiting) {
+    [fromId, toId].forEach(id => { $(id).disabled = !!waiting; });
+    $(fromId).closest('.hours').title = waiting ? 'All day (24h) is on: these hours are kept for when it goes off' : '';
+  }
 
   // The idle surprises' volume: their own, or the main volume until one is set.
   let idleVolume = null, mainVolume = null;
@@ -961,7 +990,7 @@
     } catch (err) { if (err.message !== 'login') console.error(err); }
   });
 
-  // The idle surprises' hours: saved as soon as either time is changed.
+  // The hours of sleep mode and the idle surprises: saved as soon as either time is changed.
   async function saveHours(path, fromId, toId, noteId, render) {
     const from = $(fromId).value, to = $(toId).value;
     if (!from || !to) return;
@@ -1001,14 +1030,21 @@
     const t = $('sleepSwitch');
     t.disabled = false;
     t.checked = v.enabled;
-    $('sleepSwitchHint').textContent = v.enabled ? `On, from ${v.from} to ${v.to}` : 'Off';
+    $('sleepSwitchHint').textContent = !v.enabled ? 'Off' : v.allDay ? 'On, all day and night (24h)' : `On, from ${v.from} to ${v.to}`;
     const pills = !v.enabled ? ['<span class="pill">Off</span>']
-      : v.asleep ? [`<span class="pill warn">Asleep until ${esc(v.to)}</span>`]
+      : v.asleep ? [`<span class="pill warn">${v.allDay ? 'Asleep all day (24h)' : `Asleep until ${esc(v.to)}`}</span>`]
       : v.waiting ? [`<span class="pill warn">Going to sleep once ${esc(v.waiting)} ends</span>`]
-      : [`<span class="pill ok">On: sleeps from ${esc(v.from)} to ${esc(v.to)}</span>`];
+      : [`<span class="pill ok">${v.allDay ? 'On: sleeps all day (24h)' : `On: sleeps from ${esc(v.from)} to ${esc(v.to)}`}</span>`];
     $('sleepPills').innerHTML = pills.join('');
     showTime('sleepFrom', v.from);
     showTime('sleepTo', v.to);
+    const d = $('sleepAllDay');
+    d.disabled = false;
+    d.checked = !!v.allDay;
+    $('sleepAllDayHint').textContent = !v.allDay ? `Off: it sleeps only from ${v.from} to ${v.to}`
+      : v.enabled ? 'On: the station sleeps at any hour, until this or sleep mode is switched off'
+      : 'On: once sleep mode is switched on, the station sleeps at any hour';
+    hoursWait('sleepFrom', 'sleepTo', v.allDay);
     const k = $('keepTrainSwitch');
     k.disabled = false;
     k.checked = !!v.keepTrain;
@@ -1019,11 +1055,15 @@
   $('sleepSwitch').addEventListener('change', async e => {
     const on = e.target.checked;
     const from = $('sleepFrom').value, to = $('sleepTo').value;
-    const kept = $('keepTrainSwitch').checked;
-    if (on && !confirm(`Turn on sleep mode? Every day from ${from} to ${to} the station sleeps: ` +
+    const kept = $('keepTrainSwitch').checked, allDay = $('sleepAllDay').checked;
+    if (on && !confirm('Turn on sleep mode? ' +
+      (allDay ? 'The station sleeps all day and night, until sleep mode or its 24h switch is switched off: '
+        : `Every day from ${from} to ${to} the station sleeps: `) +
       (kept ? 'the train stays connected and stopped, and the board' : 'the train\'s hub and the Bluetooth radio, the board') +
-      ', the signal and the speakers rest, and the children\'s pages say the North Pole is ' +
-      'asleep. If it\'s in those hours now, it goes to sleep straight away.')) { e.target.checked = false; return; }
+      ', the signal and the speakers rest, and the children\'s pages say the North Pole is asleep. ' +
+      (allDay ? 'It goes to sleep straight away.' : 'If it\'s in those hours now, it goes to sleep straight away.'))) {
+      e.target.checked = false; return;
+    }
     try {
       const res = await api(`/sleep?on=${on}`, { method: 'POST' });
       if (res.ok) {
@@ -1054,11 +1094,52 @@
   });
   ['sleepFrom', 'sleepTo'].forEach(id =>
     $(id).addEventListener('change', () => saveHours('/sleep', 'sleepFrom', 'sleepTo', 'sleepNote', v => { renderSleep(v); refreshLive(); })));
+  // Sleep mode's All day (24h): with sleep mode on, switching it on asks first, as the station sleeps from now.
+  $('sleepAllDay').addEventListener('change', async e => {
+    const on = e.target.checked, kept = $('keepTrainSwitch').checked, wasAsleep = !!glance.sleep?.asleep;
+    if (on && $('sleepSwitch').checked && !confirm('Sleep all day (24h)? The station goes to sleep now, after any letter on ' +
+      'its way, and stays asleep until 24h or sleep mode is switched off: ' +
+      (kept ? 'the train stays connected and stopped, and the board' : 'the train\'s hub and the Bluetooth radio, the board') +
+      ', the signal and the speakers rest, and the children\'s pages say the North Pole is asleep.')) {
+      e.target.checked = false; return;
+    }
+    try {
+      const res = await api(`/sleep?allDay=${on}`, { method: 'POST' });
+      if (res.ok) {
+        const v = await res.json();
+        renderSleep(v);
+        $('sleepNote').textContent = !v.enabled
+          ? `Saved: once sleep mode is switched on, the station sleeps ${on ? 'all day' : `from ${v.from} to ${v.to}`}.`
+          : on ? (v.asleep ? 'Asleep all day, until 24h or sleep mode is switched off.'
+            : v.waiting ? `Going to sleep for the whole day once ${v.waiting} ends.` : 'Sleep mode is on all day.')
+          : v.asleep ? `24h is off: sleep mode keeps to ${v.from}–${v.to}, so the station wakes at ${v.to}.`
+          : wasAsleep ? `24h is off: it's outside ${v.from}–${v.to}, so everything wakes up.` +
+            (v.keepTrain ? '' : ' Press the hub\'s green button.')
+          : `24h is off: sleep mode keeps to ${v.from}–${v.to}.`;
+      }
+      else e.target.checked = !on;
+      refreshLive();
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
   $('surprisesSwitch').addEventListener('change', async e => {
     const on = e.target.checked;
     try {
       const res = await api(`/surprises?on=${on}`, { method: 'POST' });
       if (res.ok) renderSurprises(await res.json()); else e.target.checked = !on;
+    } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
+  });
+  // The idle surprises' All day (24h): at any hour, through the night too, except in sleep mode.
+  $('surprisesAllDay').addEventListener('change', async e => {
+    const on = e.target.checked;
+    try {
+      const res = await api(`/surprises?allDay=${on}`, { method: 'POST' });
+      if (res.ok) {
+        const s = await res.json();
+        renderSurprises(s);
+        $('hoursNote').textContent = on ? 'Saved: the surprises run all day and night, except in sleep mode.'
+          : `Saved: the surprises keep to ${s.from}–${s.to} again.`;
+      }
+      else e.target.checked = !on;
     } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
   });
   $('surpriseTry').addEventListener('click', async () => {
@@ -1149,8 +1230,8 @@
         `<div class="muted" style="margin-top:4px">They said: "${esc(h.question)}"</div></div>`).join('');
   }
 
-  // Ask Santa, the Microphone part of Santa's voice and ears: Santa's ears on the Pi, the switch and hours, Talk to
-  // Santa, the chat going on now, and the questions with Santa's answers.
+  // Ask Santa, the Microphone part of Santa's voice and ears: Santa's ears on the Pi, the switch, Talk to Santa, the
+  // chat going on now, and the questions with Santa's answers.
   const whenText = d => new Date(d).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const chatStates = { starting: 'starting', listening: 'listening', answering: 'answering', song: 'playing a song' };
   function renderAsk(a) {
@@ -1161,9 +1242,7 @@
     const sw = $('micSwitch');
     sw.disabled = false;
     sw.checked = a.enabled;
-    $('micSwitchHint').textContent = a.enabled ? `On: listens for "Hello Santa" from ${a.from} to ${a.to}` : 'Off: Santa doesn\'t listen';
-    showTime('micFrom', a.from);
-    showTime('micTo', a.to);
+    $('micSwitchHint').textContent = a.enabled ? 'On: listens for "Hello Santa" when the station is free' : 'Off: Santa doesn\'t listen';
     const e = a.ears;
     const pills = [];
     if (a.chat) pills.push(`<span class="pill ok">Chatting: ${esc(chatStates[a.chat.state] ?? a.chat.state)}</span>`);
@@ -1209,8 +1288,6 @@
       if (res.ok) renderAsk(await res.json()); else e.target.checked = !on;
     } catch (err) { e.target.checked = !on; if (err.message !== 'login') console.error(err); }
   });
-  ['micFrom', 'micTo'].forEach(id =>
-    $(id).addEventListener('change', () => saveHours('/ask-santa', 'micFrom', 'micTo', 'micHoursNote', renderAsk)));
   $('talkToSanta').addEventListener('click', async () => {
     const b = $('talkToSanta');
     b.disabled = true;

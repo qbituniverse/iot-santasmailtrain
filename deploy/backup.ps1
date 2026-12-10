@@ -32,10 +32,13 @@ $OnPi = 'northpole-backups'   # in your home folder on the Pi, where the nightly
 $StaleHours = 48
 
 if ($Schedule) {
-    # A hidden window (it may flash for a moment) that keeps the exit code, so Task Scheduler's Last Run Result shows
-    # a warning too. A PC that was off at 08:00 catches up when it's next on.
-    $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -PiHost $PiHost -To `"$To`""
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arguments
+    # No window at all, not even a flash: wscript.exe opens none, and run-hidden.js starts PowerShell with none and
+    # passes its exit code on, so Task Scheduler's Last Run Result shows a warning too. A PC that was off at 08:00
+    # catches up when it's next on.
+    $launcher = Join-Path $PSScriptRoot 'run-hidden.js'
+    $arguments = "//B //NoLogo `"$launcher`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" " +
+        "-PiHost $PiHost -To `"$To`""
+    $action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument $arguments
     $daily = New-ScheduledTaskTrigger -Daily -At 08:00
     $signIn = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `

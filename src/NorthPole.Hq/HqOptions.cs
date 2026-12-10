@@ -349,16 +349,10 @@ public sealed class SleepOptions
 /// Ask Santa: say "Hello Santa" at the station, or press Talk to Santa on the dashboard, and ask him anything about
 /// Christmas. Santa's ears (the northpole-ears service on the Pi) hear the wake word and turn each question into words
 /// there; only the words go to Claude, and Santa answers on his speakers. The microphone is switched on and off on the
-/// dashboard; these are its hours and limits until the dashboard sets its own.
+/// dashboard, and listens at any hour while it's on; these are its limits.
 /// </summary>
 public sealed class AskSantaOptions
 {
-    /// <summary>Santa listens for "Hello Santa" from this time of day...</summary>
-    public string From { get; set; } = "08:00";
-
-    /// <summary>...until this one.</summary>
-    public string To { get; set; } = "20:00";
-
     /// <summary>The most questions Santa answers in a day, all chats together; after that, the elves need him.</summary>
     public int QuestionsPerDay { get; set; } = 100;
 

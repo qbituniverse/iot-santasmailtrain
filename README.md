@@ -127,6 +127,6 @@ The code arrives here as releases, each one a single commit and a tag. A pull re
 
 ## License
 
-Everything here is [MIT](LICENSE), except the wake-word model `deploy/pi/ears/models/hello_santa.onnx`, which is [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) because its training data carries that licence. Use it only in non-commercial projects, or train your own (see [Ask Santa](docs/features.md#ask-santa)).
+Everything here is [MIT](LICENSE), except the wake-word model `deploy/pi/ears/models/hello_santa.onnx`, which is [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) because its training data carries that licence. Use it only in non-commercial projects, or train your own (see [Ask Santa](docs/features.md#ask-santa)). The stamp icon, `src/NorthPole.Hq/icons/stamp.png`, was generated for this project with [Scenario](https://www.scenario.com/) and is shared under the project's MIT licence, like the rest.
 
 LEGO® is a trademark of the LEGO Group, which does not sponsor, authorise or endorse this project. Claude is a trademark of Anthropic. Santa's voice comes from [Piper](https://github.com/rhasspy/piper) and its voice models, which have their own licences.

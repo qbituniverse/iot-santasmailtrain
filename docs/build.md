@@ -88,7 +88,7 @@ An optional 16x2 LCD by the mailbox, like a departure board. Anyone in the room 
 | Out for a spin | `Out for a spin` | the train running along |
 | An idle surprise | a few words, such as `Santa's joke!` or `North Pole` | the joke, or `-27C Cloudy`; a line too long for the board scrolls along |
 | Something's off | `North Pole Mail` | `HQ not answering`, `Train is asleep` or `Battery low: 12%` |
-| Sleep mode | `Sleep mode` + a tree | `Wakes at 07:00`, the To time, all night, or `Back tomorrow` if HQ hasn't said when |
+| Sleep mode | `Sleep mode` + a tree | `Wakes at 07:00`, the To time, all night; `Sleeping all day` with sleep mode's **All day (24h)** on; or `Back tomorrow` if HQ hasn't said when |
 | The signal box stops, as the Pi shuts down | `Signal box off` | blank |
 
 The envelope, train and tree are the LCD's custom characters. Its character set is plain ASCII, so accents come off (Zoë shows as Zoe). Keep its wires under about 50 cm. To run without a board, set `Trackside:Board:Enabled` to `false`.

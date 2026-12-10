@@ -121,14 +121,15 @@ public sealed class StandbySettings(IOptions<HqOptions> options, MqttLink mqtt, 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         mqtt.ConnectionChanged += connected => { if (connected) _ = PublishTrainAsync(); };
-        sleep.Updated += () => { _ = PublishTrainAsync(); }; // sleep mode and its wake time go to the signal box with the rest
+        sleep.Updated += () => { _ = PublishTrainAsync(); }; // sleep mode and its wake time (or 24h) go to the signal box with the rest
         return mqtt.IsConnected ? PublishTrainAsync() : Task.CompletedTask;
     }
 
-    // With the day the presents are opened, so the station board counts down to it, and sleep mode with its wake time.
+    // With the day the presents are opened, so the station board counts down to it, and sleep mode with its wake time. A
+    // 24h sleep has no wake time: it sends SleepAllDay instead, so a signal box that doesn't know it yet says "Back tomorrow".
     Task PublishTrainAsync() => mqtt.PublishAsync(Topics.TrainSettings,
-        new TrainSettings(TrainIdleMinutes, RunSpeed, _presentsOn, ResetSpeed, sleep.Asleep, sleep.Asleep ? sleep.To : null, Listen,
-            sleep.KeepTrain, LowPowerMinutes, LowPowerHeadlights, LowPowerStatusLight),
+        new TrainSettings(TrainIdleMinutes, RunSpeed, _presentsOn, ResetSpeed, sleep.Asleep, sleep.Asleep ? sleep.WakesAt : null, Listen,
+            sleep.KeepTrain, LowPowerMinutes, LowPowerHeadlights, LowPowerStatusLight, SleepAllDay: sleep.Asleep && sleep.AllDay),
         retain: true);
 
     Saved Load()

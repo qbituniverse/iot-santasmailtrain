@@ -671,7 +671,11 @@ public sealed class MailRunService : BackgroundService
             _log.LogInformation("Reset speed: Reset train and the fetch before a letter go at {Speed}", _resetSpeed);
         }
         Active(); // counted from now, so a shorter time doesn't put the hub to sleep at once
-        _board.SleepUntil = settings.SleepUntil; // the board's wake time, also when only the hours change
+        // The board's wake time, or 24h, also when only the hours or the 24h switch change.
+        if (_sleeping && (settings.SleepAllDay != _board.SleepAllDay || settings.SleepUntil != _board.SleepUntil) && settings.Sleep)
+            _log.LogInformation("Sleep mode: now asleep {Until}", SleepText(settings.SleepAllDay, settings.SleepUntil));
+        _board.SleepUntil = settings.SleepUntil;
+        _board.SleepAllDay = settings.SleepAllDay;
         // The "Listen for the train" switch: kept for sleep mode's morning and the end of a dry run, and matched now
         // unless the station is asleep (it lets the hub go anyway) or about to be.
         _wantListen = settings.Listen;
@@ -690,6 +694,9 @@ public sealed class MailRunService : BackgroundService
         if (settings.Sleep != _sleeping || (_sleeping && settings.KeepTrain != _sleepKept)) _ = SleepModeAsync(settings.Sleep);
         return PublishStateQuietlyAsync();
     }
+
+    /// <summary>How long the station sleeps, for the log: "all day" (24h), "until 07:00", or until HQ wakes it.</summary>
+    static string SleepText(bool allDay, string? until) => allDay ? "all day" : $"until {until ?? "HQ wakes it"}";
 
     /// <summary>
     /// Sleep mode, from the workshop's Power and night through HQ. Asleep: a run going round finishes first (a spin is
@@ -750,9 +757,9 @@ public sealed class MailRunService : BackgroundService
                 try { _track.Rest(true); }
                 catch (Exception ex) { _log.LogWarning("The signal and flag couldn't rest ({Message})", ex.Message); }
                 _log.LogInformation(keep
-                        ? "Sleep mode: asleep until {Until}. The train stays connected, its lights as low power's switches say, the signal is out, and the board says so"
-                        : "Sleep mode: asleep until {Until}. The radio is off, the signal out, and the board says so",
-                    _board.SleepUntil ?? "HQ wakes it");
+                        ? "Sleep mode: asleep {Until}. The train stays connected, its lights as low power's switches say, the signal is out, and the board says so"
+                        : "Sleep mode: asleep {Until}. The radio is off, the signal out, and the board says so",
+                    SleepText(_board.SleepAllDay, _board.SleepUntil));
             }
             else
             {

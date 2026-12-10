@@ -261,7 +261,9 @@ kidCipher.AddEndpointFilter(async (context, next) =>
         : Results.NotFound());
 kidCipher.MapGet("", (CipherService cipher) => cipher.KidView(DateTime.Now));
 kidCipher.MapPost("/fetch", (CipherService cipher, SleepMode sleep) =>
-    sleep.Asleep ? Results.Conflict(new { error = $"Shh! The North Pole is asleep until {sleep.To}. The card can wait till then." })
+    sleep.Asleep ? Results.Conflict(new { error = sleep.AllDay
+        ? "Shh! The North Pole is asleep just now. The card can wait till later."
+        : $"Shh! The North Pole is asleep until {sleep.To}. The card can wait till then." })
     : cipher.StartFetch() is { } why ? Results.Conflict(new { error = why }) : Results.Accepted());
 kidCipher.MapPost("/{day:int}/answer", (int day, AnswerRequest body, CipherService cipher) =>
     cipher.Answer(day, body.Answer) is { } result ? Results.Ok(result) : Results.NotFound());
@@ -353,11 +355,15 @@ elves.MapPost("/speaker/on", async (bool on, StationSpeaker speaker, Cancellatio
     return Results.Ok(new { state = speaker.State, now = DateTimeOffset.Now });
 });
 
-// Ask Santa, the Microphone part of the workshop's Santa's voice and ears: the microphone's switch and hours, Talk to
-// Santa, End chat, and the questions with Santa's answers.
+// Ask Santa, the Microphone part of the workshop's Santa's voice and ears: the microphone's switch, Talk to Santa, End
+// chat, and the questions with Santa's answers. The microphone has no hours: a from or to that a page open from before
+// still sends is ignored, and a POST without on changes nothing.
 elves.MapGet("/ask-santa", (AskSanta ask) => ask.View());
-elves.MapPost("/ask-santa", (bool? on, string? from, string? to, AskSanta ask) =>
-    ask.Set(on, from, to) is { } why ? Results.BadRequest(new { error = why }) : Results.Ok(ask.View()));
+elves.MapPost("/ask-santa", (bool? on, AskSanta ask) =>
+{
+    if (on is { } switchedOn) ask.Set(switchedOn);
+    return Results.Ok(ask.View());
+});
 elves.MapPost("/ask-santa/talk", (AskSanta ask) =>
     ask.Talk() is { } why ? Results.Conflict(new { error = why }) : Results.Ok(ask.View()));
 elves.MapPost("/ask-santa/end", (AskSanta ask) =>
@@ -394,11 +400,13 @@ elves.MapPost("/speaker/idle-volume", (int percent, StationSpeaker speaker) =>
 });
 
 // The standby slider: minutes with nothing happening before the train sleeps. 0 never.
-// Idle surprises: on or off, when the next ones are due, and "Try one now" (?kind=music, trivia, weather... or none for any).
+// Idle surprises: on or off, the "All day (24h)" switch (?allDay=true), when the next ones are due, and "Try one now"
+// (?kind=music, trivia, weather... or none for any).
 elves.MapGet("/surprises", (IdleSurprises surprises) => surprises.View());
-elves.MapPost("/surprises", (bool on, IdleSurprises surprises) =>
+elves.MapPost("/surprises", (bool? on, bool? allDay, IdleSurprises surprises) =>
 {
-    surprises.SetEnabled(on);
+    if (on is { } enabled) surprises.SetEnabled(enabled);
+    if (allDay is { } always) surprises.SetAllDay(always);
     return Results.Ok(surprises.View());
 });
 elves.MapPost("/surprises/try", async (SurpriseKind? kind, IdleSurprises surprises, CancellationToken ct) =>
@@ -409,11 +417,11 @@ elves.MapPost("/surprises/hours", (string from, string to, IdleSurprises surpris
 elves.MapPost("/surprises/home", async (HomeRequest body, IdleSurprises surprises, CancellationToken ct) =>
     await surprises.SetHomeAsync(body.Town, ct) is { } why ? Results.BadRequest(new { error = why }) : Results.Ok(surprises.View()));
 
-// Sleep mode, under Power and night in the workshop: on or off, its hours, and whether the train stays connected
-// through it.
+// Sleep mode, under Power and night in the workshop: on or off, its hours, whether the train stays connected through
+// it, and the "All day (24h)" switch (?allDay=true).
 elves.MapGet("/sleep", (SleepMode sleep) => sleep.View());
-elves.MapPost("/sleep", async (bool? on, string? from, string? to, bool? keepTrain, SleepMode sleep) =>
-    await sleep.SetAsync(on, from, to, keepTrain) is { } why ? Results.BadRequest(new { error = why }) : Results.Ok(sleep.View()));
+elves.MapPost("/sleep", async (bool? on, string? from, string? to, bool? keepTrain, bool? allDay, SleepMode sleep) =>
+    await sleep.SetAsync(on, from, to, keepTrain, allDay) is { } why ? Results.BadRequest(new { error = why }) : Results.Ok(sleep.View()));
 
 // The House lights drawer: the hub, the House joins in and Dim for Santa switches, and each lamp and plug with its
 // choices; a blink to find one, a switch for an allowed one, and a try of the run's lights without the train.
@@ -452,7 +460,7 @@ elves.MapPost("/voice/test", async ([FromBody(EmptyBodyBehavior = EmptyBodyBehav
     SantaVoice voice, SleepMode sleep, StationSpeaker speakers, CancellationToken ct) =>
 {
     if (sleep.Asleep)
-        return Results.Problem($"sleep mode is on until {sleep.To}, so the speakers are turned down. " +
+        return Results.Problem($"sleep mode is on {sleep.UntilText}, so the speakers are turned down. " +
             "Turn it off under Power and night first.", statusCode: 409);
     if (speakers.Off)
         return Results.Problem("Santa's speakers are switched off. Switch them on first.", statusCode: 409);
@@ -703,7 +711,8 @@ static object TrainStatus(MailTrainClient train, MqttLink mqtt, StandbySettings 
     {
         mqttConnected = mqtt.IsConnected, online = train.TrainLooksOnline, state = train.State, now = DateTimeOffset.Now,
         idleMinutes = standby.TrainIdleMinutes, runSpeed = standby.RunSpeed, resetSpeed = standby.ResetSpeed,
-        sleep = new { asleep = sleep.Asleep, until = sleep.To, keepTrain = sleep.KeepTrain }, listen = standby.Listen,
+        sleep = new { asleep = sleep.Asleep, until = sleep.WakesAt, allDay = sleep.AllDay, keepTrain = sleep.KeepTrain },
+        listen = standby.Listen,
         lowPower = new { minutes = standby.LowPowerMinutes, headlights = standby.LowPowerHeadlights, statusLight = standby.LowPowerStatusLight },
     };
 
@@ -716,7 +725,8 @@ static async Task<IResult> SetListening(bool on, StandbySettings settings)
 }
 
 static string SleepingTrain(SleepMode sleep) =>
-    $"Sleep mode is on until {sleep.To}: the train rests till then. " +
+    (sleep.AllDay ? "Sleep mode is on all day: the train rests until it's switched off. "
+        : $"Sleep mode is on until {sleep.To}: the train rests till then. ") +
     "Turn it off under Power and night in the workshop to wake it now.";
 
 // The driver sends Drive with ?speed=-100..100 (below 0 in reverse); the signal box caps it at its MaxSpeed.

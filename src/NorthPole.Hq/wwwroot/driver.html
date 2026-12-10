@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -20,11 +20,12 @@
   </header>
 
   <main class="page">
-    <!-- Sleep mode: no driving until the morning. The page wakes by itself when the station does. -->
+    <!-- Sleep mode: no driving until the morning, or until a 24h sleep is switched off. The page wakes by itself when the
+         station does. -->
     <section class="panel driver-page asleep" id="asleepCard" hidden aria-live="polite">
       <h2>The Train Driver</h2>
-      <p class="asleep-title">Shh! The North Pole is asleep until <span id="asleepUntil">the morning</span>.</p>
-      <p class="muted">The train is resting, and so are the elves. Come back after that to drive it.</p>
+      <p class="asleep-title" id="asleepTitle">Shh! The North Pole is asleep until the morning.</p>
+      <p class="muted" id="asleepBack">The train is resting, and so are the elves. Come back after that to drive it.</p>
     </section>
     <section class="panel driver-page" id="trainPanel">
       <h2>The Train Driver</h2>
@@ -84,7 +85,14 @@
       const asleep = !!t.sleep?.asleep;
       document.getElementById('trainPanel').hidden = asleep;
       document.getElementById('asleepCard').hidden = !asleep;
-      if (asleep) document.getElementById('asleepUntil').textContent = t.sleep.until || 'the morning';
+      if (asleep) {
+        // A 24h sleep has no wake time to give.
+        const allDay = !!t.sleep.allDay;
+        document.getElementById('asleepTitle').textContent = allDay ? 'Shh! The North Pole is asleep.'
+          : `Shh! The North Pole is asleep until ${t.sleep.until || 'the morning'}.`;
+        document.getElementById('asleepBack').textContent = 'The train is resting, and so are the elves. ' +
+          (allDay ? 'Come back later to drive it.' : 'Come back after that to drive it.');
+      }
       else panel.render(t);
     }
     catch (e) { console.error(e); }

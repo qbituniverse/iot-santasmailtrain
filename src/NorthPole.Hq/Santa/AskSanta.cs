@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Channels;
@@ -26,9 +25,10 @@ public sealed record AskedQuestion(Guid Chat, DateTimeOffset At, string Question
 /// sentence as it comes. After each answer Santa listens a few seconds more for the next question, without the wake word.
 /// The chat ends on silence, a goodbye, the day's limit, or anything that needs the station: a letter, sleep mode, the
 /// speakers or the microphone switched off. Then the flag comes down.
-/// <para>The microphone's switch and hours are the dashboard's; the ears listen for the wake word only while it's on, in
-/// its hours, and the station is free and quiet (the microphone shares the room with Santa's speakers). Talk to Santa
-/// starts a chat whatever the switch and the hours. Every question and answer is kept a while for the dashboard.</para>
+/// <para>The microphone's switch is the dashboard's; the ears listen for the wake word whenever it's on and the station
+/// is free and quiet (the microphone shares the room with Santa's speakers), at any hour: sleep mode keeps them from it
+/// at night. Talk to Santa starts a chat whatever the switch. Every question and answer is kept a while for the
+/// dashboard.</para>
 /// </summary>
 public sealed partial class AskSanta(
     IOptions<HqOptions> options,
@@ -84,9 +84,6 @@ public sealed partial class AskSanta(
     /// <summary>The dashboard's microphone switch: whether Santa listens for "Hello Santa".</summary>
     public bool Enabled => Current.Enabled;
 
-    public string From => Current.From ?? _o.From;
-    public string To => Current.To ?? _o.To;
-
     /// <summary>A chat is going on.</summary>
     public bool Chatting
     {
@@ -110,32 +107,22 @@ public sealed partial class AskSanta(
     /// <summary>Tells the ears at once whether to listen for "Hello Santa", say as a quiz starts or ends.</summary>
     public void RefreshEars() => _ = TellEarsAsync();
 
-    /// <summary>The dashboard: the microphone on or off, and its hours (HH:mm). Null leaves that part as it is.</summary>
-    public string? Set(bool? on, string? from, string? to)
+    /// <summary>The dashboard: the microphone on or off.</summary>
+    public void Set(bool on)
     {
-        if (from is not null && !IsTime(from)) return "From must be a time such as 08:00";
-        if (to is not null && !IsTime(to)) return "To must be a time such as 20:00";
-        if (from is not null && to is not null && Normal(from) == Normal(to)) return "From and To can't be the same time";
         lock (_lock)
         {
-            _saved = Current with
-            {
-                Enabled = on ?? Current.Enabled,
-                From = from is null ? Current.From : Normal(from),
-                To = to is null ? Current.To : Normal(to),
-            };
+            _saved = Current with { Enabled = on };
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
             File.WriteAllText(SettingsFile, JsonSerializer.Serialize(_saved));
         }
-        log.LogInformation("Ask Santa set from the dashboard: microphone {State}, from {From} to {To}",
-            Current.Enabled ? "on" : "off", From, To);
-        if (on == false) Interrupt("the microphone was switched off");
+        log.LogInformation("Ask Santa set from the dashboard: microphone {State}", on ? "on" : "off");
+        if (!on) Interrupt("the microphone was switched off");
         _ = TellEarsAsync();
-        return null;
     }
 
-    /// <summary>The dashboard's Talk to Santa: a chat straight away, whatever the switch and the hours. Null if it started,
-    /// else why not.</summary>
+    /// <summary>The dashboard's Talk to Santa: a chat straight away, whatever the switch. Null if it started, else why
+    /// not.</summary>
     public string? Talk()
     {
         if (WhyNot(byVoice: false) is { } why) return why;
@@ -174,9 +161,6 @@ public sealed partial class AskSanta(
             return new
             {
                 enabled = Current.Enabled,
-                from = From,
-                to = To,
-                inHours = InHours(DateTime.Now),
                 listening = _told?.Wake == true && earsOnline && (_ears!.WakeModel || _ears.Keyboard),
                 notListening = !Current.Enabled ? null
                     : WakeWhyNot() ?? (earsOnline && !_ears!.WakeModel && !_ears.Keyboard
@@ -294,7 +278,6 @@ public sealed partial class AskSanta(
     /// <summary>Why the ears shouldn't listen for the wake word now (the switch aside), or null when they should.</summary>
     string? WakeWhyNot()
     {
-        if (!InHours(DateTime.Now)) return $"outside its hours, {From} to {To}";
         if (WhyNot(byVoice: false) is { } why) return why;
         if (speaker.OneAtATime.CurrentCount == 0) return "something is playing on Santa's speakers";
         return null;
@@ -306,10 +289,9 @@ public sealed partial class AskSanta(
         if (Chatting && !ignoreChat) return "Santa is already chatting";
         if (speaker.InQuiz) return "Santa's quiz is on";
         if (!_hq.Voice.PlayOnStation) return "Santa doesn't speak at the station (Voice:PlayOnStation is off)";
-        if (sleep.Asleep) return $"sleep mode is on until {sleep.To}";
+        if (sleep.Asleep) return $"sleep mode is on {sleep.UntilText}";
         if (speaker.Off) return "Santa's speakers are switched off";
         if (byVoice && !Current.Enabled) return "the microphone is switched off";
-        if (byVoice && !InHours(DateTime.Now)) return $"it's outside Ask Santa's hours, {From} to {To}";
         if (_ears is not { Online: true }) return "Santa's ears aren't running (the northpole-ears service on the Pi)";
         var s = train.State;
         if (s is { Busy: true }) return s.IdleTrip ? "the train is out for a spin" : "the train is on a run";
@@ -597,14 +579,6 @@ public sealed partial class AskSanta(
 
     // ---- Settings --------------------------------------------------------------------------------------------------
 
-    bool InHours(DateTime now)
-    {
-        var from = Time(From, new TimeOnly(8, 0));
-        var to = Time(To, new TimeOnly(20, 0));
-        var t = TimeOnly.FromDateTime(now);
-        return from <= to ? t >= from && t < to : t >= from || t < to;
-    }
-
     Saved LoadSettings()
     {
         try
@@ -622,18 +596,10 @@ public sealed partial class AskSanta(
     /// <summary>How many words someone said: all the log may know of it, as their words never go in the log.</summary>
     internal static int Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
-    static bool IsTime(string text) =>
-        TimeOnly.TryParseExact(text.Trim(), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
-
-    static string Normal(string text) =>
-        TimeOnly.ParseExact(text.Trim(), ["HH:mm", "H:mm"], CultureInfo.InvariantCulture).ToString("HH:mm", CultureInfo.InvariantCulture);
-
-    static TimeOnly Time(string? text, TimeOnly fallback) =>
-        TimeOnly.TryParseExact(text, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t : fallback;
-
     /// <param name="Enabled">The microphone's switch: Santa listens for "Hello Santa".</param>
-    /// <param name="From">The dashboard's hours, HH:mm; null keeps the settings' (AskSanta:From and AskSanta:To).</param>
-    sealed record Saved(bool Enabled, string? From = null, string? To = null);
+    /// <remarks>A file from before the microphone lost its hours still holds From and To: they're skipped when it's read,
+    /// and the next switch writes it without them.</remarks>
+    sealed record Saved(bool Enabled);
 
     /// <summary>"Bye Santa", "goodbye", "that's all", "see you": the chat is over.</summary>
     [GeneratedRegex(@"^\W*(ok(ay)?\W+|well\W+)?(good\s*bye|bye(\s*bye)?|see\s+you|that'?s\s+all|no\s+thank(s|\s+you)|night\s+night|good\s*night)\b",

@@ -89,6 +89,9 @@ public sealed class StationBoard(IOptions<SignalBoxOptions> options, TimeProvide
     /// <summary>While asleep, when the station wakes (HH:mm, from HQ); null if HQ didn't say.</summary>
     public string? SleepUntil { get; set; }
 
+    /// <summary>While asleep, sleep mode's "All day (24h)" is on (from HQ): there's no wake time to show.</summary>
+    public bool SleepAllDay { get; set; }
+
     public void Show(MailDispatch job, MailStage stage)
     {
         lock (_lock)
@@ -124,8 +127,10 @@ public sealed class StationBoard(IOptions<SignalBoxOptions> options, TimeProvide
     /// <param name="forLog">Drawn for a log: the letter's writer by tag, and no one's words.</param>
     public (string Top, string Bottom) Render(LineStatus line, bool forLog = false)
     {
-        // Sleep mode: one quiet screen, all night.
-        if (Sleeping) return (Line("Sleep mode", Tree), Line(SleepUntil is { Length: > 0 } t ? $"Wakes at {t}" : "Back tomorrow"));
+        // Sleep mode: one quiet screen, all night, or all day and night in a 24h sleep.
+        if (Sleeping)
+            return (Line("Sleep mode", Tree),
+                Line(SleepAllDay ? "Sleeping all day" : SleepUntil is { Length: > 0 } t ? $"Wakes at {t}" : "Back tomorrow"));
         Run? run;
         bool stopped;
         (string Card, long Since)? arrived;
